@@ -4,7 +4,7 @@
 Breakpoint debugging for the Arduino Uno, Nano, Leonardo and many more AVR boards in the Arduino IDE 2.x, with the IDE's own debug button and **no extra hardware**, just the normal USB cable. Also available as an extension for **VS Code**, see [ArduDebug for VS Code](#ardudebug-for-vs-code). Based on Arduino AVR Boards V1.8.8.  
 
 🆕 What's new?  
-* **14.11.2026** Release **V1.8.8-5**: Serial Monitor and Serial Plotter keep working while you debug, and debug builds are readable in the Serial Monitor without a debug session.  
+* **02.12.2026** Release **V1.8.8-6**: AI agents like Claude Code can debug on the board, see [Claude Code and other agents](#claude-code-and-other-agents). The bridge checks that the program on the board is the sketch you debug.  
     -- More news? Check the [newsblog](https://github.com/NikolaiRadke/ArduDebug/blob/main/NEWS.md).
 
 ## Supported boards
