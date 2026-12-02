@@ -65,6 +65,19 @@ While the program is stopped, the **Cortex Peripherals** section of the debug si
 
 [Agentuino](https://github.com/NikolaiRadke/Agentuino) brings agentic coding into the Arduino IDE and VS Code, and its agent uses ArduDebug: it stops your sketch on the board at a line, reads the variables and finds the bug, without adding a single `Serial.println()`. It asks before it uploads a debug build and brings the normal sketch back when the bug is fixed. While debugging it also reads the Serial output and can send input to `Serial.read()`. In the Arduino IDE, install ArduDebug as described below; in VS Code, ArduDebug comes along with Agentuino from the Marketplace and sets up its board package itself.
 
+### Claude Code and other agents
+
+Agents on the command line, like Claude Code or Codex, can use the debugger too. The bridge in the board package has two commands for them:
+
+```
+ardudebug-bridge run --break sketch.ino:25 --print counter,line --locals
+ardudebug-bridge serial --seconds 10 --send hello
+```
+
+`run` stops the sketch at a line (or with `--pause` wherever it is), prints the values and lets the program run on. `serial` reads the Serial output for a fixed time and can send input to `Serial.read()`. Both need nothing but the board package; `run` also needs arduino-cli, from the PATH or the one inside the Arduino IDE. `ardudebug-bridge run --help` lists all options.
+
+For Claude Code, copy the folder [`skills/ardudebug`](skills/ardudebug) to `~/.claude/skills/`. The skill tells the agent where the bridge is, how to use it and that it must ask before it uploads anything.
+
 ## Installation
 
 ### Requirements
@@ -117,6 +130,7 @@ Updates appear in the Boards Manager. If a new version doesn't show up, the IDE 
 
 - **"Port … busy" or "Access denied":** another program is using the port, e.g. a terminal program. On Windows, also check the Task Manager (*Details*) for a leftover `ardudebug-bridge.exe` and end it.
 - **Upload fails during debugging:** stop the debug session first, then upload.
+- **"The program on the board does not match this sketch":** the board runs another program than the one you debug, e.g. because the sketch was changed after the upload or uploaded to another port. Upload it again with *Optimize for Debugging* enabled and check the selected port.
 - **Breakpoints are hollow grey circles:** either the debug session isn't running properly (see above), or breakpoints are deactivated – click *Activate Breakpoints* in the Breakpoints view.
 - **Linux: no access to the port:** add your user to the `dialout` group (`sudo usermod -aG dialout $USER`) and log in again.
 - **Reporting a problem:** please attach `ardudebug-bridge.log` from your temp folder (Linux/macOS: `/tmp`, Windows: `%TEMP%`). It records the communication of the last debug session.
@@ -145,6 +159,7 @@ Updates appear in the Boards Manager. If a new version doesn't show up, the IDE 
 |---|---|
 | `core/avr` | The board core, based on Arduino AVR Boards 1.8.8, with avr8-stub |
 | `bridge` | Source of the bridge and the Serial Monitor (Go) |
+| `skills` | Skill for Claude Code and other AI agents |
 | `tests/sim` | Simulator test of the stub (simavr), runs on every push |
 | `scripts` | Build script for the Boards Manager package |
 
