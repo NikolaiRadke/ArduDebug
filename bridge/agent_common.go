@@ -217,6 +217,7 @@ type cliResult struct {
 	code   int
 	stdout string
 	stderr string
+	notRun bool // arduino-cli could not be started at all
 }
 
 // runCli runs arduino-cli and collects its output.
@@ -239,6 +240,7 @@ func runCli(env toolEnv, args ...string) cliResult {
 			r.code = ee.ExitCode()
 		} else {
 			r.code = 1
+			r.notRun = true
 			if r.stderr == "" {
 				r.stderr = err.Error()
 			}

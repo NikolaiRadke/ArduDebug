@@ -212,7 +212,14 @@ func agentRun(argv []string) int {
 		fmt.Printf("Debugging needs an AVR board (Uno, Nano, Leonardo, Mega …). Selected board: %s.\n", board)
 		return exitNotAvailable
 	}
-	if !ardudebugInstalled(env) {
+	installed, cliMissing := ardudebugInstalled(env)
+	if cliMissing != "" {
+		fmt.Printf("arduino-cli could not be started (%s): %s\n", env.cli, cliMissing)
+		fmt.Println("Install arduino-cli, or pass --cli with the one of the Arduino IDE")
+		fmt.Println(`(resources/app/lib/backend/resources/arduino-cli, arduino-cli.exe on Windows, in the IDE's folder).`)
+		return exitNotAvailable
+	}
+	if !installed {
 		fmt.Println("The ArduDebug board package is not installed. See https://github.com/NikolaiRadke/ArduDebug")
 		return exitNotAvailable
 	}
@@ -288,11 +295,15 @@ func buildSketch(env toolEnv, fqbn, buildPath string, debug, upload bool) string
 	return ""
 }
 
-// ardudebugInstalled: is the ArduDebug board package installed?
-func ardudebugInstalled(env toolEnv) bool {
+// ardudebugInstalled: is the ArduDebug board package installed? cliMissing
+// holds the error if arduino-cli could not be started.
+func ardudebugInstalled(env toolEnv) (installed bool, cliMissing string) {
 	r := runCli(env, "core", "list", "--format", "json")
+	if r.notRun {
+		return false, strings.TrimSpace(r.stderr)
+	}
 	if r.code != 0 {
-		return false
+		return false, ""
 	}
 	id := debugVendor + ":" + supportedArch
 	var platforms []struct {
@@ -307,14 +318,14 @@ func ardudebugInstalled(env toolEnv) bool {
 	if json.Unmarshal([]byte(r.stdout), &wrapped) == nil && wrapped.Platforms != nil {
 		platforms = *wrapped.Platforms
 	} else if json.Unmarshal([]byte(r.stdout), &platforms) != nil {
-		return strings.Contains(r.stdout, `"`+id+`"`)
+		return strings.Contains(r.stdout, `"`+id+`"`), ""
 	}
 	for _, pl := range platforms {
 		if pl.ID == id {
-			return true
+			return true, ""
 		}
 	}
-	return false
+	return false, ""
 }
 
 // freePort finds a free TCP port for the GDB connection.
