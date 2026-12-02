@@ -335,6 +335,10 @@ func main() {
 			os.Exit(agentRun(os.Args[2:]))
 		case "serial":
 			os.Exit(agentSerial(os.Args[2:]))
+		case "help", "--help", "-h":
+			// Without these the bridge would start as GDB server and wait
+			fmt.Println(bridgeUsage)
+			os.Exit(0)
 		}
 	}
 	openTrace()

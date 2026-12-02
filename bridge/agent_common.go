@@ -23,6 +23,16 @@ import (
 	"go.bug.st/serial/enumerator"
 )
 
+const bridgeUsage = `ardudebug-bridge: debugger bridge of the ArduDebug board package.
+
+Commands for AI agents and the command line:
+  ardudebug-bridge run ...     stop the sketch at a line and read variables (run --help)
+  ardudebug-bridge serial ...  read the Serial output for a fixed time (serial --help)
+
+Called with other arguments, it is the GDB server for the Arduino IDE and VS
+Code: it opens the board's serial port and waits for GDB. Do not start it like
+that by hand.`
+
 // Exit codes, as in Agentuino's agentuino-debug.
 const (
 	exitOK           = 0

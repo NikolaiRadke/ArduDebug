@@ -74,6 +74,10 @@ user asks for it.
 
 ## Rules
 
+* Call BRIDGE only with `run` or `serial` as first argument (or `--help`).
+  With other arguments it starts as GDB server for the IDE, opens the port and
+  waits. An older bridge without these commands behaves like that even with
+  `run` or `serial`, so check the package version first.
 * Never use `--upload` or `--restore` without the user's agreement: uploading
   replaces the program on the board.
 * Form a guess first, then set one or two breakpoints that confirm or refute
