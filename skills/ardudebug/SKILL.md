@@ -12,7 +12,12 @@ variables. Both tools are part of the ArduDebug board package, in the program
 
 ## Find the tools
 
-1. `arduino-cli version` must work. If not, ask the user to install arduino-cli.
+1. `arduino-cli version` must work. If it is not in PATH, use the one of the
+   Arduino IDE for the commands below:
+   `resources/app/lib/backend/resources/arduino-cli` in the IDE's folder
+   (Windows: `%LOCALAPPDATA%\Programs\Arduino IDE` or `%ProgramFiles%\Arduino IDE`,
+   `arduino-cli.exe`). The bridge finds it there by itself. Without either,
+   ask the user to install the Arduino IDE or arduino-cli.
 2. `arduino-cli core list` must show `ardudebug:avr` (version 1.8.8-6 or newer).
    If it is missing, ask the user before installing it:
    ```

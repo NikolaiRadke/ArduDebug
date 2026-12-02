@@ -73,7 +73,7 @@ const runUsage = `Usage:
   --sketch DIR       sketch folder (default: the current folder)
   --fqbn FQBN        board, e.g. arduino:avr:uno (default: default_fqbn in sketch.yaml)
   --port PORT        serial port (default: default_port in sketch.yaml, or the only connected Arduino)
-  --cli PATH         arduino-cli (default: arduino-cli from PATH)
+  --cli PATH         arduino-cli (default: from PATH, otherwise the one of the Arduino IDE)
   --cli-config FILE  configuration file for arduino-cli
 
 Exit codes: 0 ok, 1 error, 2 debugging not available, 3 no debug build on the board, 4 port problem.`
@@ -215,8 +215,8 @@ func agentRun(argv []string) int {
 	installed, cliMissing := ardudebugInstalled(env)
 	if cliMissing != "" {
 		fmt.Printf("arduino-cli could not be started (%s): %s\n", env.cli, cliMissing)
-		fmt.Println("Install arduino-cli, or pass --cli with the one of the Arduino IDE")
-		fmt.Println(`(resources/app/lib/backend/resources/arduino-cli, arduino-cli.exe on Windows, in the IDE's folder).`)
+		fmt.Println("Neither arduino-cli in PATH nor an Arduino IDE at its usual place was found. Ask the user")
+		fmt.Println("where the Arduino IDE is installed and pass --cli with its resources/app/lib/backend/resources/arduino-cli.")
 		return exitNotAvailable
 	}
 	if !installed {

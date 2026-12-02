@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -143,7 +144,7 @@ var (
 func loadToolEnv(p parsedArgs) toolEnv {
 	env := toolEnv{cli: p.last("--cli"), cliConfig: p.last("--cli-config"), fqbn: p.last("--fqbn"), port: p.last("--port")}
 	if env.cli == "" {
-		env.cli = "arduino-cli"
+		env.cli, env.cliConfig = findCli(env.cliConfig)
 	}
 	env.sketch = p.last("--sketch")
 	if env.sketch == "" {
@@ -164,6 +165,44 @@ func loadToolEnv(p parsedArgs) toolEnv {
 		env.port = detectPort()
 	}
 	return env
+}
+
+// findCli returns arduino-cli from PATH, otherwise the one of the Arduino IDE
+// at its usual places, with the IDE's configuration (unless one was given).
+// "arduino-cli" if there is none, so that the error names it.
+func findCli(config string) (string, string) {
+	if path, err := exec.LookPath("arduino-cli"); err == nil {
+		return path, config
+	}
+	home, _ := os.UserHomeDir()
+	inIDE := filepath.Join("resources", "app", "lib", "backend", "resources", "arduino-cli"+exeSuffix())
+	var dirs []string
+	switch runtime.GOOS {
+	case "windows":
+		dirs = []string{
+			filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Arduino IDE"),
+			filepath.Join(os.Getenv("ProgramFiles"), "Arduino IDE"),
+			filepath.Join(os.Getenv("ProgramFiles(x86)"), "Arduino IDE"),
+		}
+	case "darwin":
+		inIDE = filepath.Join("Contents", "Resources", "app", "lib", "backend", "resources", "arduino-cli")
+		dirs = []string{"/Applications/Arduino IDE.app", filepath.Join(home, "Applications", "Arduino IDE.app")}
+	default:
+		dirs = []string{"/usr/share/arduino", "/usr/share/arduino-ide", "/opt/arduino-ide", "/opt/Arduino IDE",
+			"/usr/lib/arduino-ide", filepath.Join(home, "arduino-ide")}
+	}
+	for _, dir := range dirs {
+		path := filepath.Join(dir, inIDE)
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			if ideConfig := filepath.Join(home, ".arduinoIDE", "arduino-cli.yaml"); config == "" {
+				if _, err := os.Stat(ideConfig); err == nil {
+					config = ideConfig
+				}
+			}
+			return path, config
+		}
+	}
+	return "arduino-cli", config
 }
 
 // isSketch: is there a <folder>.ino in the folder?
