@@ -155,6 +155,9 @@ debug.server.openocd.path.windows={runtime.tools.ardudebug-bridge.path}/ardudebu
 debug.server.openocd.script={runtime.tools.ardudebug-bridge.path}/dummy.cfg
 debug.cortex-debug.custom.serverArgs.0=-c
 debug.cortex-debug.custom.serverArgs.1=ardudebug_port {debug.port} ardudebug_mcu {build.mcu} ardudebug_fcpu {build.f_cpu}
+# The debug build, so that the bridge can check it is the program on the board
+debug.cortex-debug.custom.serverArgs.2=-c
+debug.cortex-debug.custom.serverArgs.3=ardudebug_elf {build.path}/{build.project_name}.elf
 debug.cortex-debug.custom.overrideLaunchCommands.0=echo ArduDebug connected\n
 debug.cortex-debug.custom.overrideRestartCommands.0=monitor reset
 debug.cortex-debug.custom.runToEntryPoint=loop

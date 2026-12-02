@@ -71,8 +71,9 @@ and the Serial output up to the stop. Afterwards the breakpoints are removed
 and the sketch runs on.
 
 Debugging needs a debug build on the board. The command compiles it itself.
-Exit code 3 means a normal build is on the board: ask the user whether to
-upload the debug build, then call again with `--upload`. The debug build
+Exit code 3 means the board does not run the debug build of this sketch (a
+normal build, another sketch, or another board on this port): ask the user
+whether to upload the debug build, then call again with `--upload`. The debug build
 behaves like the normal one when no debugger is attached, so it may stay.
 `BRIDGE run --restore` uploads the normal build again; only use it if the
 user asks for it.
@@ -104,5 +105,5 @@ user asks for it.
 | 0 | ok | ok |
 | 1 | error (message says which) | error |
 | 2 | debugging not available (no AVR board, package missing) | port busy |
-| 3 | no debug build on the board | no port found |
+| 3 | no debug build of this sketch on the board | no port found |
 | 4 | port problem (none found, busy) | |

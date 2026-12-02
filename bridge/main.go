@@ -404,6 +404,23 @@ func main() {
 		ready, lost = waitReady(ser, name)
 		stopAnnounce()
 	}
+	// Is the program on the board the sketch being debugged?
+	if elfPath := ideELF(os.Args[1:]); ready && elfPath != "" {
+		same, err := verifyFlash(ser, elfPath)
+		switch {
+		case err != nil:
+			mark("flash check skipped: %v", err)
+			fmt.Printf("Warn : could not compare the program on the board with the sketch: %v\n", err)
+		case !same:
+			fmt.Printf("Error: the program on the board does not match this sketch. Upload the sketch again " +
+				"with Sketch -> Optimize for Debugging turned on, and check that the selected port belongs to this board.\n")
+			ser.Close()
+			monitors.closeAll()
+			os.Exit(1)
+		default:
+			mark("flash check: same program")
+		}
+	}
 	live := newLivePort(ser)
 	defer live.Close()
 

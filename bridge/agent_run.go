@@ -76,7 +76,7 @@ const runUsage = `Usage:
   --cli PATH         arduino-cli (default: from PATH, otherwise the one of the Arduino IDE)
   --cli-config FILE  configuration file for arduino-cli
 
-Exit codes: 0 ok, 1 error, 2 debugging not available, 3 no debug build on the board, 4 port problem.`
+Exit codes: 0 ok, 1 error, 2 debugging not available, 3 no debug build of this sketch on the board, 4 port problem.`
 
 // runError carries a kind for the exit code.
 type runError struct {
@@ -261,6 +261,10 @@ func agentRun(argv []string) int {
 			fmt.Println("The board does not run a debug build. Ask the user whether to upload one,")
 			fmt.Println("then call ardudebug-bridge run again with --upload.")
 			return exitNoDebugBuild
+		case re != nil && re.kind == "mismatch":
+			fmt.Println("The program on the board is not this sketch (another sketch, or another board on this port).")
+			fmt.Println("Ask the user whether to upload the debug build, then call ardudebug-bridge run again with --upload.")
+			return exitNoDebugBuild
 		case re != nil && re.kind == "port":
 			fmt.Println(re.msg)
 			fmt.Println("Ask the user to close the Serial Monitor or a running debug session in the IDE.")
@@ -383,7 +387,9 @@ func startBridge(info *debugInfo, gdbPort int, serial *collector) (*child, error
 			case strings.HasPrefix(line, "Error"):
 				msg := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(strings.TrimPrefix(line, "Error")), ":"))
 				kind := ""
-				if strings.Contains(lower, "busy") || strings.Contains(lower, "permission") || strings.Contains(lower, "denied") {
+				if strings.Contains(lower, "does not match") {
+					kind = "mismatch"
+				} else if strings.Contains(lower, "busy") || strings.Contains(lower, "permission") || strings.Contains(lower, "denied") {
 					kind = "port"
 				}
 				report(&runError{kind: kind, msg: msg})
