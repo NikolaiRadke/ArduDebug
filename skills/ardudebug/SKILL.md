@@ -80,6 +80,8 @@ user asks for it.
   it. Prefer a few targeted runs over many broad ones.
 * A value shown as `<optimized out>` is not available at this line: move the
   breakpoint, or read the variable where it is used.
+* For a `String`, print `name.buffer` and `name.len`. The whole object also
+  shows static constants of the class with wrong values; ignore them.
 * While the sketch is stopped, time stands still for it: `millis()` does not
   advance and timing sensitive code (servos, LED strips, protocols) behaves
   differently than in normal operation.
