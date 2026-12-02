@@ -327,6 +327,16 @@ func openFailed(name string, err error) {
 }
 
 func main() {
+	// Commands for AI agents (see agent_run.go). The IDE, VS Code and
+	// Agentuino always pass OpenOCD style arguments (-c ...), never these.
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "run":
+			os.Exit(agentRun(os.Args[2:]))
+		case "serial":
+			os.Exit(agentSerial(os.Args[2:]))
+		}
+	}
 	openTrace()
 	mark("bridge started")
 	port := gdbPort(os.Args[1:])
