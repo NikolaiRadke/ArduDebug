@@ -90,6 +90,88 @@ func timedRead(src source, readTimeout func(time.Duration), seconds int, input s
 	return out.String()
 }
 
+// serialMode: like the IDE's Serial Monitor, with DTR and RTS on.
+func serialMode(baud int) *serial.Mode {
+	return &serial.Mode{BaudRate: baud, InitialStatusBits: &serial.ModemOutputBits{DTR: true, RTS: true}}
+}
+
+// openPortFor opens the port for reading. Ports without modem lines (e.g. a
+// pseudo terminal) are opened without setting DTR and RTS.
+func openPortFor(port string, baud int) (serial.Port, error) {
+	ser, err := serial.Open(port, serialMode(baud))
+	var pe *serial.PortError
+	if err != nil && errors.As(err, &pe) && pe.Code() == serial.InvalidSerialPort {
+		ser, err = serial.Open(port, &serial.Mode{BaudRate: baud})
+	}
+	return ser, err
+}
+
+// notFound: the port does not exist (yet).
+func notFound(err error) bool {
+	var pe *serial.PortError
+	return errors.Is(err, os.ErrNotExist) || (errors.As(err, &pe) && pe.Code() == serial.PortNotFound)
+}
+
+// openWaiting opens the port. If it is not there (yet), it waits up to
+// reconnectTimeout: a Leonardo restarts after a debug run and comes back on USB.
+func openWaiting(port string, baud int) (serial.Port, error) {
+	deadline := time.Now().Add(reconnectTimeout)
+	for {
+		ser, err := openPortFor(port, baud)
+		if err == nil || !notFound(err) || time.Now().After(deadline) {
+			return ser, err
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+// readPort reads the serial port until the time is up. If the port
+// disappears because the board restarts (e.g. a Leonardo after a debug run),
+// it is opened again and the input is sent again. restarted reports that,
+// lost that the port was gone at the end.
+func readPort(ser serial.Port, port string, baud, seconds int, input string) (text string, restarted, lost bool) {
+	var out strings.Builder
+	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
+	opened := time.Now()
+	sent := input == ""
+	// Presence is only checked for ports the system lists (not e.g. a pty)
+	listed := portPresent(port)
+	nextCheck := time.Now()
+	buf := make([]byte, 1024)
+	for time.Now().Before(deadline) {
+		if ser == nil {
+			if s, err := openPortFor(port, baud); err == nil {
+				ser, opened, restarted = s, time.Now(), true
+				sent = input == ""
+				continue
+			}
+			time.Sleep(200 * time.Millisecond)
+			continue
+		}
+		if !sent && time.Since(opened) >= serialSendDelay {
+			sent = true
+			io.WriteString(ser, input)
+		}
+		ser.SetReadTimeout(100 * time.Millisecond)
+		n, err := ser.Read(buf)
+		out.Write(buf[:n])
+		gone := err != nil
+		if !gone && listed && time.Now().After(nextCheck) {
+			nextCheck = time.Now().Add(250 * time.Millisecond)
+			gone = !portPresent(port)
+		}
+		if gone {
+			ser.Close()
+			ser = nil
+		}
+	}
+	if ser == nil {
+		return out.String(), restarted, true
+	}
+	ser.Close()
+	return out.String(), restarted, false
+}
+
 func isTimeout(err error) bool {
 	var ne net.Error
 	return errors.As(err, &ne) && ne.Timeout()
@@ -152,12 +234,12 @@ func agentSerial(argv []string) int {
 	}
 
 	var text string
-	ser, err := serial.Open(port, &serial.Mode{BaudRate: baud})
+	restarted, lost := false, false
+	ser, err := openWaiting(port, baud)
 	var pe *serial.PortError
 	switch {
 	case err == nil:
-		text = timedRead(ser, func(d time.Duration) { ser.SetReadTimeout(d) }, seconds, input)
-		ser.Close()
+		text, restarted, lost = readPort(ser, port, baud, seconds, input)
 	case errors.As(err, &pe) && pe.Code() == serial.PortBusy:
 		// Busy may mean a debug session: then the bridge passes the output on
 		conn := attachSerial(port)
@@ -197,6 +279,13 @@ func agentSerial(argv []string) int {
 		fmt.Println("Check: Serial.begin() baud rate, Serial.print() in the code, sketch uploaded.")
 		fmt.Println("After an upload the Serial Monitor of the IDE can keep the port in the background and take")
 		fmt.Println("the data, even when its tab looks closed. Then ask the user to open and close the Serial Monitor once.")
+	}
+	if restarted {
+		fmt.Println("Note: the board restarted while reading (e.g. a Leonardo after a debug run), the port was")
+		fmt.Println("opened again and the input sent again. Output from before the restart may be missing.")
+	}
+	if lost {
+		fmt.Println("Note: the port disappeared while reading and did not come back. Is the board still connected?")
 	}
 	if looksLikeGarbage(text) {
 		fmt.Println("Note: the output is mostly unreadable. Probably the baud rate does not match Serial.begin().")
