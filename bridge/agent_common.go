@@ -50,7 +50,6 @@ const (
 	keepHeadChars = 4000
 	keepTailChars = 12000
 	debugVendor   = "ardudebug"
-	supportedArch = "avr"
 	// How long a stopped child may take to end
 	childStopWait = 2 * time.Second
 )
@@ -232,24 +231,66 @@ func detectPort() string {
 	return found
 }
 
-// toDebugFqbn: FQBN of the ArduDebug variant of a board, with LTO off (needed
-// for debugging), e.g. arduino:avr:nano:cpu=atmega328 becomes
-// ardudebug:avr:nano:cpu=atmega328,lto=off. "" if it is not an AVR board.
+// toDebugFqbn: FQBN of the ArduDebug variant of a board, "" if there is none.
+//
+//	AVR: with LTO off (needed for debugging), e.g. arduino:avr:nano:cpu=atmega328
+//	     becomes ardudebug:avr:nano:cpu=atmega328,lto=off.
+//	ESP32: the ESP32 Dev Module (esp32:esp32:esp32) becomes
+//	     ardudebug:esp32:esp32dev, keeping the menu options that board has.
 func toDebugFqbn(fqbn string) string {
 	parts := strings.SplitN(fqbn, ":", 4)
-	if len(parts) < 3 || (parts[0] != "arduino" && parts[0] != debugVendor) || parts[1] != supportedArch || parts[2] == "" {
+	if len(parts) < 3 || parts[2] == "" {
 		return ""
 	}
-	var list []string
+	var opts []string
 	if len(parts) == 4 {
-		for _, o := range strings.Split(parts[3], ",") {
+		opts = strings.Split(parts[3], ",")
+	}
+	switch {
+	case (parts[0] == "arduino" || parts[0] == debugVendor) && parts[1] == "avr":
+		var list []string
+		for _, o := range opts {
 			if o != "" && !strings.HasPrefix(o, "lto=") {
 				list = append(list, o)
 			}
 		}
+		list = append(list, "lto=off")
+		return debugVendor + ":avr:" + parts[2] + ":" + strings.Join(list, ",")
+	case parts[1] == "esp32" && (parts[0] == debugVendor || parts[0] == "esp32" && parts[2] == "esp32"):
+		board := parts[2]
+		if parts[0] == "esp32" {
+			board = "esp32dev"
+		}
+		var list []string
+		for _, o := range opts {
+			key, value, _ := strings.Cut(o, "=")
+			if esp32Menus[key] && !(key == "PartitionScheme" &&
+				(strings.HasPrefix(value, "rainmaker") || strings.HasPrefix(value, "zigbee"))) {
+				list = append(list, o)
+			}
+		}
+		if len(list) == 0 {
+			return debugVendor + ":esp32:" + board
+		}
+		return debugVendor + ":esp32:" + board + ":" + strings.Join(list, ",")
 	}
-	list = append(list, "lto=off")
-	return debugVendor + ":" + supportedArch + ":" + parts[2] + ":" + strings.Join(list, ",")
+	return ""
+}
+
+// esp32Menus: the menus of ardudebug:esp32:esp32dev (core/esp32/boards.txt).
+// The esp32 package has more (JTAG adapter, Zigbee, Arduino Runs On); an
+// unknown option would make arduino-cli refuse the FQBN.
+var esp32Menus = map[string]bool{"PSRAM": true, "PartitionScheme": true, "CPUFreq": true,
+	"FlashMode": true, "FlashFreq": true, "FlashSize": true, "UploadSpeed": true,
+	"EventsCore": true, "DebugLevel": true, "EraseFlash": true}
+
+// fqbnArch: the architecture of an FQBN (avr, esp32 …).
+func fqbnArch(fqbn string) string {
+	parts := strings.SplitN(fqbn, ":", 3)
+	if len(parts) < 2 {
+		return ""
+	}
+	return parts[1]
 }
 
 type cliResult struct {

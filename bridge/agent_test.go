@@ -11,9 +11,13 @@ func TestToDebugFqbn(t *testing.T) {
 		"arduino:avr:nano:cpu=atmega328":       "ardudebug:avr:nano:cpu=atmega328,lto=off",
 		"ardudebug:avr:uno:lto=on":             "ardudebug:avr:uno:lto=off",
 		"arduino:avr:mega:cpu=atmega2560,lto=": "ardudebug:avr:mega:cpu=atmega2560,lto=off",
-		"esp32:esp32:esp32":                    "",
-		"arduino:samd:mkrzero":                 "",
-		"":                                     "",
+		"esp32:esp32:esp32":                    "ardudebug:esp32:esp32dev",
+		"esp32:esp32:esp32:PSRAM=enabled,LoopCore=0,PartitionScheme=huge_app,JTAGAdapter=default": "ardudebug:esp32:esp32dev:PSRAM=enabled,PartitionScheme=huge_app",
+		"esp32:esp32:esp32:PartitionScheme=rainmaker,FlashSize=8M":                                "ardudebug:esp32:esp32dev:FlashSize=8M",
+		"ardudebug:esp32:esp32dev:CPUFreq=160":                                                    "ardudebug:esp32:esp32dev:CPUFreq=160",
+		"esp32:esp32:esp32s3":                                                                     "",
+		"arduino:samd:mkrzero":                                                                    "",
+		"":                                                                                        "",
 	}
 	for in, want := range cases {
 		if got := toDebugFqbn(in); got != want {

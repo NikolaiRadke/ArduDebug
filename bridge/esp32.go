@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -44,6 +45,28 @@ func esp32SetBaud(p serial.Port, baud int) {
 		return
 	}
 	mark("baud %d", baud)
+}
+
+// linesOff switches RTS off first, then DTR, in two steps. Linux switches
+// both on when opening; both off in one step can glitch EN through the
+// auto-reset circuit (the ESP32 then ran three times slower until the next
+// reset). This order passes through "only DTR on" (IO0 low, harmless while
+// running), never through "only RTS on" (EN low).
+func linesOff(p serial.Port) {
+	p.SetRTS(false)
+	p.SetDTR(false)
+}
+
+// openSerial opens a port. linesOff: DTR and RTS are to end up off. Linux
+// and macOS switch both on when opening anyway (linesOff then switches them
+// off in a safe order); Windows sets them directly, so there they are opened
+// off right away, without a change at all.
+func openSerial(name string, baud int, linesOffWanted bool) (serial.Port, error) {
+	m := &serial.Mode{BaudRate: baud}
+	if linesOffWanted && runtime.GOOS == "windows" {
+		m.InitialStatusBits = &serial.ModemOutputBits{DTR: false, RTS: false}
+	}
+	return serial.Open(name, m)
 }
 
 // esp32Reset restarts the ESP32 into the sketch: EN low while IO0 stays high.

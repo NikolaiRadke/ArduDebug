@@ -37,7 +37,10 @@ const (
 	runDefaultHits    = 1
 	runMaxHits        = 10
 	runMaxBreakpoints = 8
-	bridgeTimeout     = 20 * time.Second
+	// The ESP32 has 2 hardware breakpoints (IBREAKA0/1), flash can't take
+	// software breakpoints
+	runMaxBreakpointsESP32 = 2
+	bridgeTimeout          = 20 * time.Second
 	// The first connection can fail while the stub syncs with GDB
 	connectAttempts = 2
 	// Builds go to the temp folder: sketchbooks are often synced (Dropbox, OneDrive)
@@ -209,10 +212,11 @@ func agentRun(argv []string) int {
 		if board == "" {
 			board = "none (pass --fqbn, e.g. --fqbn arduino:avr:uno)"
 		}
-		fmt.Printf("Debugging needs an AVR board (Uno, Nano, Leonardo, Mega …). Selected board: %s.\n", board)
+		fmt.Printf("Debugging needs an AVR board (Uno, Nano, Leonardo, Mega …) or the ESP32 Dev Module. Selected board: %s.\n", board)
 		return exitNotAvailable
 	}
-	installed, cliMissing := ardudebugInstalled(env)
+	arch := fqbnArch(debugFqbn)
+	installed, cliMissing := ardudebugInstalled(env, arch)
 	if cliMissing != "" {
 		fmt.Printf("arduino-cli could not be started (%s): %s\n", env.cli, cliMissing)
 		fmt.Println("Neither arduino-cli in PATH nor an Arduino IDE at its usual place was found. Ask the user")
@@ -220,15 +224,23 @@ func agentRun(argv []string) int {
 		return exitNotAvailable
 	}
 	if !installed {
-		fmt.Println("The ArduDebug board package is not installed. See https://github.com/NikolaiRadke/ArduDebug")
+		name := "ArduDebug AVR Boards"
+		if arch == "esp32" {
+			name = "ArduDebug ESP32 Boards (needs esp32 by Espressif)"
+		}
+		fmt.Printf("The board package %s is not installed. See https://github.com/NikolaiRadke/ArduDebug\n", name)
 		return exitNotAvailable
 	}
 	if !opts.pause && len(opts.breaks) == 0 {
 		fmt.Println("Give at least one --break FILE:LINE, or --pause.")
 		return exitError
 	}
-	if len(opts.breaks) > runMaxBreakpoints {
-		fmt.Printf("At most %d breakpoints at a time.\n", runMaxBreakpoints)
+	maxBreaks := runMaxBreakpoints
+	if arch == "esp32" {
+		maxBreaks = runMaxBreakpointsESP32
+	}
+	if len(opts.breaks) > maxBreaks {
+		fmt.Printf("At most %d breakpoints at a time.\n", maxBreaks)
 		return exitError
 	}
 
@@ -277,7 +289,7 @@ func agentRun(argv []string) int {
 	for _, line := range report {
 		fmt.Println(line)
 	}
-	fmt.Println("--- breakpoints removed, the program keeps running (debug build) ---")
+	fmt.Println("--- breakpoints removed, the board restarts and runs the debug build without debugger ---")
 	return exitOK
 }
 
@@ -301,7 +313,7 @@ func buildSketch(env toolEnv, fqbn, buildPath string, debug, upload bool) string
 
 // ardudebugInstalled: is the ArduDebug board package installed? cliMissing
 // holds the error if arduino-cli could not be started.
-func ardudebugInstalled(env toolEnv) (installed bool, cliMissing string) {
+func ardudebugInstalled(env toolEnv, arch string) (installed bool, cliMissing string) {
 	r := runCli(env, "core", "list", "--format", "json")
 	if r.notRun {
 		return false, strings.TrimSpace(r.stderr)
@@ -309,7 +321,7 @@ func ardudebugInstalled(env toolEnv) (installed bool, cliMissing string) {
 	if r.code != 0 {
 		return false, ""
 	}
-	id := debugVendor + ":" + supportedArch
+	id := debugVendor + ":" + arch
 	var platforms []struct {
 		ID string `json:"id"`
 	}

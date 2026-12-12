@@ -1,6 +1,6 @@
 ---
 name: ardudebug
-description: Debug Arduino sketches on AVR boards (Uno, Nano, Leonardo, Mega) with ArduDebug. Use it to check what a sketch really does on the board: read the Serial output, stop at a line and read variables, without extra hardware. Needs arduino-cli and the ArduDebug board package.
+description: Debug Arduino sketches on AVR boards (Uno, Nano, Leonardo, Mega) and the classic ESP32 with ArduDebug. Use it to check what a sketch really does on the board: read the Serial output, stop at a line and read variables, without extra hardware. Needs arduino-cli and the ArduDebug board package.
 ---
 
 # ArduDebug: see what the sketch does on the board
@@ -18,8 +18,9 @@ variables. Both tools are part of the ArduDebug board package, in the program
    (Windows: `%LOCALAPPDATA%\Programs\Arduino IDE` or `%ProgramFiles%\Arduino IDE`,
    `arduino-cli.exe`). The bridge finds it there by itself. Without either,
    ask the user to install the Arduino IDE or arduino-cli.
-2. `arduino-cli core list` must show `ardudebug:avr` (version 1.8.8-6 or newer).
-   If it is missing, ask the user before installing it:
+2. `arduino-cli core list` must show `ardudebug:avr` (version 1.8.8-6 or newer),
+   for the ESP32 `ardudebug:esp32` (1.8.8-8 or newer) and `esp32:esp32`.
+   If it is missing, ask the user before installing it (ESP32: `ardudebug:esp32`):
    ```
    arduino-cli config add board_manager.additional_urls https://raw.githubusercontent.com/NikolaiRadke/ArduDebug/main/package_ardudebug_index.json
    arduino-cli core update-index
@@ -37,7 +38,8 @@ Below, BRIDGE stands for this path.
 ## Board and port
 
 `arduino-cli board list` shows the connected boards. Pass `--fqbn` (e.g.
-`arduino:avr:uno`, `arduino:avr:nano:cpu=atmega328old`) and `--port` with
+`arduino:avr:uno`, `arduino:avr:nano:cpu=atmega328old`, `esp32:esp32:esp32` for
+the ESP32 Dev Module; the ESP32 allows only 2 breakpoints at a time) and `--port` with
 every call, or once `arduino-cli board attach -b FQBN -p PORT` in the sketch
 folder (writes `sketch.yaml`, ask the user first). With only one Arduino
 connected the port is found by itself. Run the tools in the sketch folder or
@@ -104,6 +106,6 @@ user asks for it.
 |------|-------|----------|
 | 0 | ok | ok |
 | 1 | error (message says which) | error |
-| 2 | debugging not available (no AVR board, package missing) | port busy |
+| 2 | debugging not available (no supported board, package missing) | port busy |
 | 3 | no debug build of this sketch on the board | no port found |
 | 4 | port problem (none found, busy) | |

@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -69,6 +70,30 @@ func mode() *serial.Mode {
 	return &serial.Mode{BaudRate: baud, DataBits: bits, Parity: parity, StopBits: stop,
 		InitialStatusBits: &serial.ModemOutputBits{
 			DTR: settings["dtr"].Selected == "on", RTS: settings["rts"].Selected == "on"}}
+}
+
+// openPort opens the port and then sets DTR and RTS one after the other, RTS
+// first. Linux switches both on when opening; switching both off in one step
+// (as with InitialStatusBits) can glitch EN through the auto-reset circuit
+// of ESP32 boards, which then run three times slower until the next reset.
+// RTS first passes through "only DTR on" (IO0 low, harmless while running),
+// never through "only RTS on" (EN low).
+// Windows sets the lines directly when opening, without switching them on
+// first; there InitialStatusBits stays.
+func openPort(name string) (serial.Port, error) {
+	m := mode()
+	if runtime.GOOS == "windows" {
+		return serial.Open(name, m)
+	}
+	want := *m.InitialStatusBits
+	m.InitialStatusBits = nil
+	p, err := serial.Open(name, m)
+	if err != nil {
+		return nil, err
+	}
+	p.SetRTS(want.RTS) // errors: ports without modem lines (pseudo terminals)
+	p.SetDTR(want.DTR)
+	return p, nil
 }
 
 var (
@@ -197,7 +222,7 @@ func open(address, port string) error {
 	if isOpen {
 		return fmt.Errorf("port already opened: %s", port)
 	}
-	p, err := serial.Open(port, mode())
+	p, err := openPort(port)
 	var b net.Conn
 	if err != nil {
 		// a debug session runs: show its output (Leonardo, see handoff)
@@ -373,7 +398,7 @@ func reopen(b net.Conn) {
 			return
 		}
 		var p serial.Port
-		if p, err = serial.Open(name, mode()); err == nil {
+		if p, err = openPort(name); err == nil {
 			ser = p
 			mu.Unlock()
 			go fromBoard(p)

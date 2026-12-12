@@ -169,12 +169,10 @@ func openPort(name string) (serial.Port, error) {
 	deadline := time.Now().Add(portRetry)
 	claimed := false
 	for {
-		mode := &serial.Mode{BaudRate: baudRate}
-		if esp32Mode {
-			// Open without a reset; esp32Reset does it with IO0 high.
-			mode.InitialStatusBits = &serial.ModemOutputBits{DTR: false, RTS: false}
+		ser, err := openSerial(name, baudRate, esp32Mode)
+		if err == nil && esp32Mode {
+			linesOff(ser) // esp32Reset follows, with IO0 high
 		}
-		ser, err := serial.Open(name, mode)
 		var pe *serial.PortError
 		busy := err != nil && errors.As(err, &pe) && pe.Code() == serial.PortBusy
 		if busy && !claimed {

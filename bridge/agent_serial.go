@@ -17,8 +17,11 @@ import (
 	"io"
 	"net"
 	"os"
+	"os/signal"
 	"regexp"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -44,6 +47,7 @@ const serialUsage = `Usage: ardudebug-bridge serial [--seconds N] [--baud N] [--
   --seconds N   read for N seconds (default 10, at most 60)
   --baud N      baud rate, as in Serial.begin() (default 9600)
   --port PORT   serial port (default: default_port in sketch.yaml, or the only connected Arduino)
+  --fqbn FQBN   board (default: default_fqbn in sketch.yaml); for an ESP32, DTR and RTS stay off
   --sketch DIR  sketch folder for sketch.yaml (default: the current folder)
   --send TEXT   send TEXT and a newline to the sketch after the start (for Serial.read())
   --no-newline  send TEXT without the newline (for sketches that read single characters)
@@ -90,18 +94,67 @@ func timedRead(src source, readTimeout func(time.Duration), seconds int, input s
 	return out.String()
 }
 
-// serialMode: like the IDE's Serial Monitor, with DTR and RTS on.
+// serialLines: DTR and RTS on while reading, like the IDE's Serial Monitor
+// does for AVR boards. Off for the ESP32 (serial.disableDTR/RTS in its
+// boards.txt): there they drive EN and IO0. Switching both off in one step
+// left a running ESP32 three times slower until the next reset, see linesOff.
+var serialLines = true
+
+// serialMode: like the IDE's Serial Monitor.
 func serialMode(baud int) *serial.Mode {
-	return &serial.Mode{BaudRate: baud, InitialStatusBits: &serial.ModemOutputBits{DTR: true, RTS: true}}
+	return &serial.Mode{BaudRate: baud,
+		InitialStatusBits: &serial.ModemOutputBits{DTR: serialLines, RTS: serialLines}}
+}
+
+// openedPort: the port that is open right now, so that an interrupt (Ctrl-C,
+// end by the agent) can still switch DTR and RTS off in the safe order
+// instead of leaving it to Linux (see linesOff). Opening holds the lock; the
+// signal handler takes it and never gives it back, so the read loop can't
+// open the port again (it would take the closed port for a lost board).
+var openedPort struct {
+	sync.Mutex
+	p serial.Port
+}
+
+// closeOnSignal: on SIGINT/SIGTERM/SIGHUP the lines go off in order, then exit.
+func closeOnSignal() {
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	go func() {
+		sig := <-sigs
+		openedPort.Lock() // kept until the end
+		if p := openedPort.p; p != nil {
+			linesOff(p)
+			p.Close()
+		}
+		code := 130 // 128 + signal number, as shells report it
+		if n, ok := sig.(syscall.Signal); ok {
+			code = 128 + int(n)
+		}
+		os.Exit(code)
+	}()
 }
 
 // openPortFor opens the port for reading. Ports without modem lines (e.g. a
 // pseudo terminal) are opened without setting DTR and RTS.
 func openPortFor(port string, baud int) (serial.Port, error) {
+	openedPort.Lock()
+	defer openedPort.Unlock()
+	if !serialLines {
+		ser, err := openSerial(port, baud, true)
+		if err == nil {
+			linesOff(ser)
+			openedPort.p = ser
+		}
+		return ser, err
+	}
 	ser, err := serial.Open(port, serialMode(baud))
 	var pe *serial.PortError
 	if err != nil && errors.As(err, &pe) && pe.Code() == serial.InvalidSerialPort {
 		ser, err = serial.Open(port, &serial.Mode{BaudRate: baud})
+	}
+	if err == nil {
+		openedPort.p = ser
 	}
 	return ser, err
 }
@@ -168,6 +221,10 @@ func readPort(ser serial.Port, port string, baud, seconds int, input string) (te
 	if ser == nil {
 		return out.String(), restarted, true
 	}
+	// Linux would switch DTR and RTS off together when closing; in two steps
+	// instead, for ESP32 boards whose board is not known here (see linesOff).
+	// An Uno only resets when DTR goes on, so this changes nothing there.
+	linesOff(ser)
 	ser.Close()
 	return out.String(), restarted, false
 }
@@ -204,7 +261,7 @@ func attachSerial(port string) *attachedConn {
 }
 
 func agentSerial(argv []string) int {
-	p := parseArgs(argv, []string{"--seconds", "--baud", "--port", "--send", "--sketch"},
+	p := parseArgs(argv, []string{"--seconds", "--baud", "--port", "--send", "--sketch", "--fqbn"},
 		[]string{"--no-newline", "--help", "-h"})
 	if p.flags["--help"] || p.flags["-h"] || len(p.unknown) > 0 {
 		if len(p.unknown) > 0 {
@@ -225,7 +282,11 @@ func agentSerial(argv []string) int {
 			input += "\n"
 		}
 	}
-	port := loadToolEnv(p).port
+	env := loadToolEnv(p)
+	port := env.port
+	if fqbnArch(env.fqbn) == "esp32" {
+		serialLines = false
+	}
 	if port == "" {
 		fmt.Println("No serial port found (none or more than one board connected).")
 		fmt.Println(`List the ports with "arduino-cli board list" and call ardudebug-bridge serial --port <PORT>,`)
@@ -235,6 +296,7 @@ func agentSerial(argv []string) int {
 
 	var text string
 	restarted, lost := false, false
+	closeOnSignal()
 	ser, err := openWaiting(port, baud)
 	var pe *serial.PortError
 	switch {
