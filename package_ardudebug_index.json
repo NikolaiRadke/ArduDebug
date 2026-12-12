@@ -850,6 +850,160 @@
           "archiveFileName": "ardudebug-avr-1.8.8-6.tar.bz2",
           "checksum": "SHA-256:aa66d8a3bd9bb559cd40d00e4b751ee11f3eb2be175b92adf5f54baa3fcbb44c",
           "size": "352586"
+        },
+        {
+          "name": "ArduDebug AVR Boards",
+          "architecture": "avr",
+          "version": "1.8.8-7",
+          "category": "Arduino",
+          "boards": [
+            {
+              "name": "Arduino Y\u00fan"
+            },
+            {
+              "name": "Arduino UNO"
+            },
+            {
+              "name": "Arduino UNO Mini"
+            },
+            {
+              "name": "Arduino Duemilanove or Diecimila"
+            },
+            {
+              "name": "Arduino Nano"
+            },
+            {
+              "name": "Arduino Mega or Mega 2560"
+            },
+            {
+              "name": "Arduino Mega ADK"
+            },
+            {
+              "name": "Arduino Leonardo"
+            },
+            {
+              "name": "Arduino Leonardo ETH"
+            },
+            {
+              "name": "Arduino Micro"
+            },
+            {
+              "name": "Arduino Esplora"
+            },
+            {
+              "name": "Arduino Mini"
+            },
+            {
+              "name": "Arduino Ethernet"
+            },
+            {
+              "name": "Arduino Fio"
+            },
+            {
+              "name": "Arduino BT"
+            },
+            {
+              "name": "LilyPad Arduino USB"
+            },
+            {
+              "name": "LilyPad Arduino"
+            },
+            {
+              "name": "Arduino Pro or Pro Mini"
+            },
+            {
+              "name": "Arduino NG or older"
+            },
+            {
+              "name": "Arduino Robot Control"
+            },
+            {
+              "name": "Arduino Robot Motor"
+            },
+            {
+              "name": "Adafruit Circuit Playground"
+            },
+            {
+              "name": "Arduino Y\u00fan Mini"
+            },
+            {
+              "name": "Arduino Industrial 101"
+            },
+            {
+              "name": "Linino One"
+            },
+            {
+              "name": "Arduino UNO WiFi"
+            }
+          ],
+          "toolsDependencies": [
+            {
+              "packager": "arduino",
+              "name": "arduinoOTA",
+              "version": "1.3.0"
+            },
+            {
+              "packager": "arduino",
+              "name": "avr-gcc",
+              "version": "7.3.0-atmel3.6.1-arduino7"
+            },
+            {
+              "packager": "arduino",
+              "name": "avrdude",
+              "version": "8.0.0-arduino1"
+            },
+            {
+              "packager": "ardudebug",
+              "name": "ardudebug-bridge",
+              "version": "1.8.8-7"
+            },
+            {
+              "packager": "ardudebug",
+              "name": "ardudebug-gdb",
+              "version": "1.8.8-7"
+            }
+          ],
+          "monitorDependencies": [
+            {
+              "packager": "ardudebug",
+              "name": "ardudebug-monitor"
+            }
+          ],
+          "url": "https://github.com/NikolaiRadke/ArduDebug/releases/download/V1.8.8-7/ardudebug-avr-1.8.8-7.tar.bz2",
+          "archiveFileName": "ardudebug-avr-1.8.8-7.tar.bz2",
+          "checksum": "SHA-256:ed159eb57a11d71e889a3458a9543b1025fe438ee4fad187c4806c771e125e83",
+          "size": "332419"
+        },
+        {
+          "name": "ArduDebug ESP32 Boards",
+          "architecture": "esp32",
+          "version": "1.8.8-7",
+          "category": "ESP32",
+          "boards": [
+            {
+              "name": "ESP32 Dev Module (ArduDebug)"
+            }
+          ],
+          "help": {
+            "online": "https://github.com/NikolaiRadke/ArduDebug#esp32"
+          },
+          "toolsDependencies": [
+            {
+              "packager": "ardudebug",
+              "name": "ardudebug-bridge",
+              "version": "1.8.8-7"
+            }
+          ],
+          "monitorDependencies": [
+            {
+              "packager": "ardudebug",
+              "name": "ardudebug-monitor"
+            }
+          ],
+          "url": "https://github.com/NikolaiRadke/ArduDebug/releases/download/V1.8.8-7/ardudebug-esp32-1.8.8-7.tar.bz2",
+          "archiveFileName": "ardudebug-esp32-1.8.8-7.tar.bz2",
+          "checksum": "SHA-256:d2aea5095252f1d296dcccdcafd25384a3707c0f61025c1894f351d5141b12ac",
+          "size": "14905"
         }
       ],
       "tools": [
@@ -1428,6 +1582,108 @@
               "archiveFileName": "ardudebug-gdb-1.8.8-6-macos-arm64.tar.bz2",
               "checksum": "SHA-256:fe8d4811885e25791da0b829f1941ae8de8fba0006c64d4ad8fbc055bf79fbfd",
               "size": "3143805"
+            }
+          ]
+        },
+        {
+          "name": "ardudebug-bridge",
+          "version": "1.8.8-7",
+          "systems": [
+            {
+              "host": "x86_64-linux-gnu",
+              "url": "https://github.com/NikolaiRadke/ArduDebug/releases/download/V1.8.8-7/ardudebug-bridge-1.8.8-7-linux64.tar.bz2",
+              "archiveFileName": "ardudebug-bridge-1.8.8-7-linux64.tar.bz2",
+              "checksum": "SHA-256:be62ca5043a0c8d6a7364f6b1030d223c7bde7b5f1655a73d1cef843f3b25ee7",
+              "size": "1822381"
+            },
+            {
+              "host": "x86_64-mingw32",
+              "url": "https://github.com/NikolaiRadke/ArduDebug/releases/download/V1.8.8-7/ardudebug-bridge-1.8.8-7-windows64.tar.bz2",
+              "archiveFileName": "ardudebug-bridge-1.8.8-7-windows64.tar.bz2",
+              "checksum": "SHA-256:9c9316ea029efee57251615f57f5f8a54bfe076bfb81dfdae7d8c18ab386198e",
+              "size": "1905071"
+            },
+            {
+              "host": "x86_64-apple-darwin",
+              "url": "https://github.com/NikolaiRadke/ArduDebug/releases/download/V1.8.8-7/ardudebug-bridge-1.8.8-7-macos-x86_64.tar.bz2",
+              "archiveFileName": "ardudebug-bridge-1.8.8-7-macos-x86_64.tar.bz2",
+              "checksum": "SHA-256:dc6dcafb3386b2026f242181ea88407177efb326dbe59d7ac2a7402167c6e5a0",
+              "size": "1839898"
+            },
+            {
+              "host": "arm64-apple-darwin",
+              "url": "https://github.com/NikolaiRadke/ArduDebug/releases/download/V1.8.8-7/ardudebug-bridge-1.8.8-7-macos-arm64.tar.bz2",
+              "archiveFileName": "ardudebug-bridge-1.8.8-7-macos-arm64.tar.bz2",
+              "checksum": "SHA-256:c777f17214f061c5e9cadb8c1ae5f1de0954d2811b9248200b10788c74d21fed",
+              "size": "1665149"
+            }
+          ]
+        },
+        {
+          "name": "ardudebug-monitor",
+          "version": "1.8.8-7",
+          "systems": [
+            {
+              "host": "x86_64-linux-gnu",
+              "url": "https://github.com/NikolaiRadke/ArduDebug/releases/download/V1.8.8-7/ardudebug-monitor-1.8.8-7-linux64.tar.bz2",
+              "archiveFileName": "ardudebug-monitor-1.8.8-7-linux64.tar.bz2",
+              "checksum": "SHA-256:6601f358744dea2d32e5024ce121d450914771d630ac04285597a1b597163b56",
+              "size": "1475356"
+            },
+            {
+              "host": "x86_64-mingw32",
+              "url": "https://github.com/NikolaiRadke/ArduDebug/releases/download/V1.8.8-7/ardudebug-monitor-1.8.8-7-windows64.tar.bz2",
+              "archiveFileName": "ardudebug-monitor-1.8.8-7-windows64.tar.bz2",
+              "checksum": "SHA-256:c424c4aa867b51c98487c16a814f668c2fc534f376357f9df1d58e3c168756f4",
+              "size": "1539688"
+            },
+            {
+              "host": "x86_64-apple-darwin",
+              "url": "https://github.com/NikolaiRadke/ArduDebug/releases/download/V1.8.8-7/ardudebug-monitor-1.8.8-7-macos-x86_64.tar.bz2",
+              "archiveFileName": "ardudebug-monitor-1.8.8-7-macos-x86_64.tar.bz2",
+              "checksum": "SHA-256:24db509331af5c1b3680fa70fa233b20f7d48e906b92b7747cb1a3a6d69cf23a",
+              "size": "1521014"
+            },
+            {
+              "host": "arm64-apple-darwin",
+              "url": "https://github.com/NikolaiRadke/ArduDebug/releases/download/V1.8.8-7/ardudebug-monitor-1.8.8-7-macos-arm64.tar.bz2",
+              "archiveFileName": "ardudebug-monitor-1.8.8-7-macos-arm64.tar.bz2",
+              "checksum": "SHA-256:65bdee9605b198419ca7bba2ad256b92db69ae6511f430333f1dd316eddeaaef",
+              "size": "1395218"
+            }
+          ]
+        },
+        {
+          "name": "ardudebug-gdb",
+          "version": "1.8.8-7",
+          "systems": [
+            {
+              "host": "x86_64-linux-gnu",
+              "url": "https://github.com/NikolaiRadke/ArduDebug/releases/download/V1.8.8-7/ardudebug-gdb-1.8.8-7-linux64.tar.bz2",
+              "archiveFileName": "ardudebug-gdb-1.8.8-7-linux64.tar.bz2",
+              "checksum": "SHA-256:918b3862c8de417d5d6a186a0f2075a796aa58bc6dafbe90710d6a88e222f55a",
+              "size": "3886204"
+            },
+            {
+              "host": "x86_64-mingw32",
+              "url": "https://github.com/NikolaiRadke/ArduDebug/releases/download/V1.8.8-7/ardudebug-gdb-1.8.8-7-windows64.tar.bz2",
+              "archiveFileName": "ardudebug-gdb-1.8.8-7-windows64.tar.bz2",
+              "checksum": "SHA-256:5de8858976e96020ca8527f4c6bbc019461da395c522263cb10a2f8ced53be0b",
+              "size": "3532175"
+            },
+            {
+              "host": "x86_64-apple-darwin",
+              "url": "https://github.com/NikolaiRadke/ArduDebug/releases/download/V1.8.8-7/ardudebug-gdb-1.8.8-7-macos-x86_64.tar.bz2",
+              "archiveFileName": "ardudebug-gdb-1.8.8-7-macos-x86_64.tar.bz2",
+              "checksum": "SHA-256:ba6a55a289d0c04cc5545d7ab9947f0aca89207fb59acce4a7c58a87ebf2c5ad",
+              "size": "3423818"
+            },
+            {
+              "host": "arm64-apple-darwin",
+              "url": "https://github.com/NikolaiRadke/ArduDebug/releases/download/V1.8.8-7/ardudebug-gdb-1.8.8-7-macos-arm64.tar.bz2",
+              "archiveFileName": "ardudebug-gdb-1.8.8-7-macos-arm64.tar.bz2",
+              "checksum": "SHA-256:8627f4a5d541e9b48f6da3fcaa1ca0f52002f5f97303baf6ba0dadf7872b6bac",
+              "size": "3143429"
             }
           ]
         }

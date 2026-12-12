@@ -2,6 +2,7 @@
 
 ## 2026
 
+* **12.12.2026** Release **V1.8.8-7**: ESP32 support: the classic ESP32 (ESP32 Dev Module) can be debugged with the debug button over the normal USB cable, see [ESP32](https://github.com/NikolaiRadke/ArduDebug#esp32). Needs *esp32 by Espressif* 3.x or 4.x.  
 * **02.12.2026** Release **V1.8.8-6**: AI agents like Claude Code can debug on the board: `ardudebug-bridge run` stops the sketch at a line and reads variables, `ardudebug-bridge serial` reads the Serial output, a skill tells the agent how. The bridge checks that the program on the board is the sketch you debug and stops with a clear message otherwise.  
 * **14.11.2026** Release **V1.8.8-5**: Leonardo on Windows works again, uploads work while the program is stopped.  
 * **14.11.2026** Release **V1.8.8-4**: own Serial Monitor: Serial Monitor and Serial Plotter keep working while you debug. Debug builds are readable in the Serial Monitor without a debug session. Steps no longer stop in helper functions of the compiler.  
