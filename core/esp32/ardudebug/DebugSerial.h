@@ -1,7 +1,9 @@
 // ArduDebug ESP32 - DebugSerial: Serial ueber den Debugger, wie beim AVR-Paket
-// Ausgaben gehen als GDB-Ausgabepakete ($O<hex>#xx) ueber den Stub; die
-// Bridge zeigt sie im Terminal "gdb-server", GDB allein in seiner Konsole.
-// Eingaben schickt die Bridge als 0x01 + Zeichen, solange der Sketch laeuft.
+// Mit Debugger gehen Ausgaben als GDB-Ausgabepakete ($O<hex>#xx) ueber den
+// Stub; die Bridge zeigt sie im Terminal "gdb-server" und im Seriellen
+// Monitor. Eingaben schickt die Bridge als 0x01 + Zeichen, solange der Sketch
+// laeuft. Ohne Debugger gestartet (Debug-Build, aber nur hochgeladen) reicht
+// DebugSerial alles an den normalen Serial0 durch.
 //
 // platform.txt bindet die Datei in Debug-Builds per -include in jede Datei
 // ein. Wirksam nur in C++ (Sketch und Bibliotheken), nicht im Core: Den
@@ -17,22 +19,27 @@ size_t ardudebug_write(const uint8_t *buf, size_t len);
 int ardudebug_rx_available(void);
 int ardudebug_rx_peek(void);
 int ardudebug_rx_read(void);
+int ardudebug_plain(void);
 }
 
 class DebugSerial : public Stream {
  public:
-  template <typename... A> void begin(A...) {}  // Baudrate, Pins usw. egal
-  void end() {}
-  void setDebugOutput(bool) {}
-  int available() override { return ardudebug_rx_available(); }
-  int peek() override { return ardudebug_rx_peek(); }
-  int read() override { return ardudebug_rx_read(); }
-  int availableForWrite() { return 128; }
-  void flush() {}
-  size_t write(uint8_t c) override { return ardudebug_write(&c, 1); }
-  size_t write(const uint8_t *b, size_t n) override { return ardudebug_write(b, n); }
+  template <typename... A> void begin(A... a) {  // mit Debugger: Baudrate egal
+    if (ardudebug_plain()) Serial0.begin(a...);
+  }
+  void end() { if (ardudebug_plain()) Serial0.end(); }
+  void setDebugOutput(bool on) { if (ardudebug_plain()) Serial0.setDebugOutput(on); }
+  int available() override { return ardudebug_plain() ? Serial0.available() : ardudebug_rx_available(); }
+  int peek() override { return ardudebug_plain() ? Serial0.peek() : ardudebug_rx_peek(); }
+  int read() override { return ardudebug_plain() ? Serial0.read() : ardudebug_rx_read(); }
+  int availableForWrite() { return ardudebug_plain() ? Serial0.availableForWrite() : 128; }
+  void flush() { if (ardudebug_plain()) Serial0.flush(); }
+  size_t write(uint8_t c) override { return write(&c, 1); }
+  size_t write(const uint8_t *b, size_t n) override {
+    return ardudebug_plain() ? Serial0.write(b, n) : ardudebug_write(b, n);
+  }
   using Print::write;
-  operator bool() const { return true; }
+  operator bool() const { return ardudebug_plain() ? (bool)Serial0 : true; }
 };
 
 inline DebugSerial DebugSerial0;

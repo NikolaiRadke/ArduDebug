@@ -58,6 +58,7 @@ void adlog(uint32_t type, uint32_t a, uint32_t b, uint32_t c);
 static uint32_t s_ps;              // PS des angehaltenen Codes (aus EPS6)
 static uint32_t s_waiting;         // GDB wartet auf eine Stop-Meldung
 static uint32_t s_int_pending;     // Ctrl-C kam, waehrend der Kern stand
+static uint32_t s_plain = 1;       // ohne Debugger gestartet: Serial ganz normal
 static uint32_t s_to_sketch;       // Schritt aus dem Sketch heraus: weiter bis Sketch
 static uint32_t s_to_sketch_t0;    // CCOUNT beim Start dieses Schritts
 static uint32_t s_cont_after_step; // nach dem Schritt ohne Halt weiter
@@ -721,6 +722,12 @@ size_t ardudebug_write(const uint8_t *buf, size_t len) {
   return len;
 }
 
+// Ohne Debugger gestartet (kein Kennbyte vor setup()): DebugSerial.h reicht
+// dann alles an den normalen Serial0 durch, der Serielle Monitor zeigt Text.
+int ardudebug_plain(void) {
+  return s_plain;
+}
+
 int ardudebug_rx_available(void) {
   return (uint8_t)(s_rx_head - s_rx_tail);
 }
@@ -757,7 +764,8 @@ void __wrap__Z5setupv(void) {
       if (c == 0x02) seen = 1;
     }
   }
-  ardudebug_init();
+  s_plain = !seen;
+  if (seen) ardudebug_init();  // ohne Debugger kein eigener UART-Interrupt
   if (seen) {
     uart_putc(0x02);             // Quittung: Stub steht vor setup()
     asm volatile("break 1,15");  // hier wartet der Stub auf GDB

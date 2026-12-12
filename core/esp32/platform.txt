@@ -34,6 +34,14 @@ recipe.hooks.linking.prelink.91.pattern={ardudebug.cc} "{build.board.platform.pa
 #   delay()                               bricht bei Pause ab
 compiler.c.elf.extra_flags="{build.path}/ardudebug_gdb_stub.o" "{build.path}/ardudebug_panic_wrap.o" -Wl,--wrap=panicHandler -Wl,--wrap=xt_unhandled_exception -Wl,--wrap=_Z5setupv -Wl,--wrap=delay
 
+# Serieller Monitor: der von ArduDebug wie beim AVR-Paket. Er arbeitet wie der
+# eingebaute und gibt den Port waehrend des Debuggens an die Bridge ab, die
+# ihm die Serial-Ausgaben des Sketches weiterreicht. DTR und RTS bleiben aus
+# (serial.disableDTR/RTS in boards.txt), sonst startete der ESP32 neu.
+pluggable_discovery.required.0=builtin:serial-discovery
+pluggable_discovery.required.1=builtin:mdns-discovery
+pluggable_monitor.required.serial=ardudebug:ardudebug-monitor
+
 # Debuggen: ardudebug-bridge statt OpenOCD, wie beim AVR-Paket. Die Bridge
 # kommt aus dem Werkzeug ardudebug-bridge; fuer Tests laesst sich der Pfad in
 # einer platform.local.txt neben dieser Datei umbiegen.
