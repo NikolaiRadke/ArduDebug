@@ -4,7 +4,7 @@
 Breakpoint debugging for the Arduino Uno, Nano, Leonardo and many more AVR boards and the ESP32 in the Arduino IDE 2.x, with the IDE's own debug button and **no extra hardware**, just the normal USB cable. Also available as an extension for **VS Code**, see [ArduDebug for VS Code](#ardudebug-for-vs-code). Based on Arduino AVR Boards V1.8.8.  
 
 🆕 What's new?  
-* **12.12.2026** Release **V1.8.8-7**: ESP32 support: the classic ESP32 (ESP32 Dev Module) can be debugged with the debug button over the normal USB cable, see [ESP32](#esp32). Needs *esp32 by Espressif* 3.x or 4.x.  
+* **12.12.2026** Release **V1.8.8-8**: AI agents can debug the ESP32 too (`ardudebug-bridge run`). Reading the ESP32's Serial output no longer slows the board down.  
     -- More news? Check the [newsblog](https://github.com/NikolaiRadke/ArduDebug/blob/main/NEWS.md).
 
 ## Supported boards
