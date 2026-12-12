@@ -1,0 +1,37 @@
+# ArduDebug ESP32 Boards
+# ----------------------
+#
+# Duennes Paket: Die Boards in boards.txt referenzieren den Core des
+# esp32-Pakets (build.core=esp32:esp32). Damit erbt dieses Paket dessen
+# platform.txt, Werkzeuge und Bibliotheken. Hier stehen nur die Abweichungen,
+# deshalb muss nicht jedes esp32-Release nachgezogen werden.
+#
+# Siehe https://arduino.github.io/arduino-cli/latest/platform-specification/
+# Abschnitt "Referencing another core, variant or tool".
+
+name=ArduDebug ESP32 Boards
+version=0.1.0
+
+# Das esp32-Paket greift ueber {runtime.platform.path} auf Partitionstabellen,
+# boot_app0.bin und flasher.py zu. Ohne diesen Schalter zeigte das auf dieses
+# Paket. Benoetigt Arduino CLI 1.0.4 oder neuer (aktuelle IDE 2).
+runtime.use_core_platform_path_for_runtime_platform_path=true
+
+# Debug-Build ("Fuer Debugging optimieren"): ARDUDEBUG schaltet den Stub ein,
+# DebugSerial.h leitet Serial ueber den Debugger um (nur Sketch und
+# Bibliotheken, nicht der Core, siehe DebugSerial.h).
+compiler.optimization_flags.debug=-Og -g3 -DARDUDEBUG -include "{build.board.platform.path}/ardudebug/DebugSerial.h"
+
+# Der Stub wird vor dem Linken uebersetzt, mit denselben Schaltern wie der
+# Sketch. Ohne ARDUDEBUG reichen die Wrapper nur durch.
+ardudebug.cc="{compiler.path}{compiler.c.cmd}" {compiler.c.flags} -DF_CPU={build.f_cpu} {build.extra_flags} {compiler.cpreprocessor.flags}
+recipe.hooks.linking.prelink.90.pattern={ardudebug.cc} "{build.board.platform.path}/ardudebug/gdb_stub.c" -o "{build.path}/ardudebug_gdb_stub.o"
+recipe.hooks.linking.prelink.91.pattern={ardudebug.cc} "{build.board.platform.path}/ardudebug/panic_wrap.c" -o "{build.path}/ardudebug_panic_wrap.o"
+
+# Beim esp32-Paket leer. Die Wrapper haengen den Stub an:
+#   panicHandler, xt_unhandled_exception  Debug-Ausnahmen (break, IBREAK, ICOUNT)
+#   setup()                               Kennbyte 0x02, Halt vor setup()
+#   delay()                               bricht bei Pause ab
+compiler.c.elf.extra_flags="{build.path}/ardudebug_gdb_stub.o" "{build.path}/ardudebug_panic_wrap.o" -Wl,--wrap=panicHandler -Wl,--wrap=xt_unhandled_exception -Wl,--wrap=_Z5setupv -Wl,--wrap=delay
+
+# debug.* (Bridge statt OpenOCD) folgt mit dem ESP32-Modus der Bridge.
