@@ -9,22 +9,24 @@
 #      lists at the end (core, bridge, monitor and avr-gdb for all systems).
 #   4. Only then commit and push package_ardudebug_index.json.
 #
-# Every release is complete: core, bridge, monitor and avr-gdb, all with the
-# same version.
+# Every release is complete: AVR core, ESP32 core, bridge, monitor and avr-gdb,
+# all with the same version.
 # Older versions stay in the index, so users can go back in the boards manager.
 import hashlib, json, shutil, tarfile
 from pathlib import Path
 
-VERSION = "1.8.8-6"
+VERSION = "1.8.8-7"
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "core" / "avr"
+SRC_ESP32 = ROOT / "core" / "esp32"
 TOOLS = ROOT / "tools"              # ready built programs per system: tools/<tag>/
 DUMMY = ROOT / "bridge" / "dummy.cfg"
 OUT = ROOT / "dist"
 INDEX = ROOT / "package_ardudebug_index.json"
 REPO_URL = "https://github.com/NikolaiRadke/ArduDebug"
 NAME = "ArduDebug AVR Boards"
+NAME_ESP32 = "ArduDebug ESP32 Boards"
 
 # Per system: host in the index, folder in tools/ and file name suffix, file extension
 HOSTS = [("x86_64-linux-gnu",    "linux64",      ""),
@@ -61,10 +63,10 @@ def find_deps(obj):
     return None
 
 
-def board_names():
+def board_names(src=SRC):
     """Reads all board names (<id>.name=...) from boards.txt."""
     names = []
-    for line in (SRC / "boards.txt").read_text().splitlines():
+    for line in (src / "boards.txt").read_text().splitlines():
         key, _, value = line.partition("=")
         parts = key.strip().split(".")
         if len(parts) == 2 and parts[1] == "name":
@@ -85,6 +87,23 @@ def build_core():
     with tarfile.open(OUT / f"ardudebug-avr-{VERSION}.tar.bz2") as t:
         hs0 = t.extractfile(f"ardudebug-avr-{VERSION}/cores/arduino/HardwareSerial0.cpp").read()
     print("Check HardwareSerial0.cpp:", "OK" if b"!defined(ARDUDEBUG)" in hs0 else "MISSING!")
+    return core
+
+
+def build_esp32():
+    """ESP32 core archive: only boards.txt, platform.txt and the stub; the core
+    itself comes from the esp32 package (build.core=esp32:esp32). Test files
+    (platform.local.txt, test-bridge/) stay out. version= in platform.txt is
+    set to the release."""
+    stage = OUT / "stage" / f"ardudebug-esp32-{VERSION}"
+    shutil.rmtree(OUT / "stage", ignore_errors=True)
+    shutil.copytree(SRC_ESP32, stage,
+                    ignore=shutil.ignore_patterns("platform.local.txt", "test-bridge", "*.o", "*.d"))
+    txt = stage / "platform.txt"
+    txt.write_text("\n".join(f"version={VERSION}" if line.startswith("version=") else line
+                             for line in txt.read_text().splitlines()) + "\n")
+    core = pack(f"ardudebug-esp32-{VERSION}.tar.bz2", VERSION, [(stage, stage.name)])
+    shutil.rmtree(OUT / "stage", ignore_errors=True)
     return core
 
 
@@ -127,12 +146,26 @@ def main():
                 "monitorDependencies": [{"packager": "ardudebug", "name": "ardudebug-monitor"}],
                 **build_core()}
 
-    # Replace an existing entry of the same version (rebuild), keep all others
-    package["platforms"] = [p for p in package["platforms"] if p["version"] != VERSION]
-    package["platforms"].append(platform)
+    # ESP32: needs the esp32 package by Espressif (3.x) for core, compiler,
+    # xtensa-esp32-elf-gdb and esptool. The index format can't express a
+    # dependency on another platform; the build fails with "missing platform
+    # esp32:esp32" without it (see README).
+    print(f"Building ESP32 core {VERSION}")
+    esp32 = {"name": NAME_ESP32, "architecture": "esp32", "version": VERSION,
+             "category": "ESP32", "boards": board_names(SRC_ESP32),
+             "help": {"online": f"{REPO_URL}#esp32"},
+             "toolsDependencies": [{"packager": "ardudebug", "name": "ardudebug-bridge", "version": VERSION}],
+             "monitorDependencies": [{"packager": "ardudebug", "name": "ardudebug-monitor"}],
+             **build_esp32()}
+
+    # Replace an existing entry of the same version and architecture (rebuild),
+    # keep all others
+    package["platforms"] = [p for p in package["platforms"]
+                            if (p["architecture"], p["version"]) not in (("avr", VERSION), ("esp32", VERSION))]
+    package["platforms"] += [platform, esp32]
 
     INDEX.write_text(json.dumps(index, indent=2) + "\n")
-    print("\nVersions in the index:", ", ".join(p["version"] for p in package["platforms"]))
+    print("\nVersions in the index:", ", ".join(f'{p["architecture"]} {p["version"]}' for p in package["platforms"]))
     print("Dependencies:", ", ".join(f"{d['name']} {d['version']}" for d in deps + own_tools))
     print(f"\nAttach to the GitHub release V{VERSION}:")
     for f in new_files:

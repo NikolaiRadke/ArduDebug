@@ -1,0 +1,64 @@
+# ESP32 package against the newest esp32 core by Espressif: core/esp32 only
+# overrides a few properties of the esp32 package (build.core=esp32:esp32), so
+# a new esp32 release can break it without anyone touching this repository.
+# Builds the test sketch normally and as debug build (stub, --wrap) once a
+# week and on changes. A failed weekly run opens an issue.
+name: ESP32
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  push:
+    paths:
+      - "core/esp32/**"
+      - "tests/esp32/**"
+      - ".github/workflows/esp32.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      FQBN: ardudebug:esp32:esp32dev
+      SKETCH: tests/esp32/ArduDebugESP32Test2
+    steps:
+      - uses: actions/checkout@v7
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install the newest esp32 core
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls \
+            https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32
+          echo "esp32: $(arduino-cli core list | awk '$1=="esp32:esp32" {print $2}')" >> "$GITHUB_STEP_SUMMARY"
+      # In the sketchbook, as for the build the place doesn't matter
+      - name: Install the ArduDebug ESP32 package
+        run: |
+          mkdir -p ~/Arduino/hardware/ardudebug
+          cp -r core/esp32 ~/Arduino/hardware/ardudebug/esp32
+      - name: Normal build (stub only passes through)
+        run: arduino-cli compile --fqbn "$FQBN" "$SKETCH"
+      - name: Debug build (stub, DebugSerial)
+        run: |
+          arduino-cli compile --fqbn "$FQBN" --optimize-for-debug --build-path build "$SKETCH"
+          # the stub and the wrappers must be in the program
+          nm=$(ls ~/.arduino15/packages/esp32/tools/esp-x32/*/bin/xtensa-esp32-elf-nm | tail -1)
+          syms=$("$nm" build/ArduDebugESP32Test2.ino.elf)
+          for s in __wrap_panicHandler __wrap__Z5setupv __wrap_delay ad_sketch_ranges; do
+            grep -q " $s\$" <<< "$syms" || { echo "missing: $s"; exit 1; }
+          done
+      - name: Open an issue
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(arduino-cli core list | awk '$1=="esp32:esp32" {print $2}')
+          title="ESP32 package fails with esp32 $version"
+          if [ -z "$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
+            gh issue create --title "$title" --body "The weekly build of core/esp32 against esp32 $version failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi

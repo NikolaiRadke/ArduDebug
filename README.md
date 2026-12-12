@@ -1,7 +1,7 @@
 ![ArduDebug](http://www.nikolairadke.de/aiduino/ardudebug_banner_4.png)
 # ArduDebug
 
-Breakpoint debugging for the Arduino Uno, Nano, Leonardo and many more AVR boards in the Arduino IDE 2.x, with the IDE's own debug button and **no extra hardware**, just the normal USB cable. Also available as an extension for **VS Code**, see [ArduDebug for VS Code](#ardudebug-for-vs-code). Based on Arduino AVR Boards V1.8.8.  
+Breakpoint debugging for the Arduino Uno, Nano, Leonardo and many more AVR boards and the ESP32 in the Arduino IDE 2.x, with the IDE's own debug button and **no extra hardware**, just the normal USB cable. Also available as an extension for **VS Code**, see [ArduDebug for VS Code](#ardudebug-for-vs-code). Based on Arduino AVR Boards V1.8.8.  
 
 🆕 What's new?  
 * **02.12.2026** Release **V1.8.8-6**: AI agents like Claude Code can debug on the board, see [Claude Code and other agents](#claude-code-and-other-agents). The bridge checks that the program on the board is the sketch you debug.  
@@ -9,7 +9,7 @@ Breakpoint debugging for the Arduino Uno, Nano, Leonardo and many more AVR board
 
 ## Supported boards
 
-All boards of *Arduino AVR Boards* can be selected under *Tools → Board → ArduDebug AVR Boards* (except Gemma: its ATtiny85 has no serial connection to the computer). Only some of them have been tested so far:
+All boards of *Arduino AVR Boards* can be selected under *Tools → Board → ArduDebug AVR Boards* (except Gemma: its ATtiny85 has no serial connection to the computer), the ESP32 under *ArduDebug ESP32 Boards*. Only some of them have been tested so far:
 
 | Board | Chip | Status |
 |---|---|---|
@@ -21,6 +21,11 @@ All boards of *Arduino AVR Boards* can be selected under *Tools → Board → Ar
 | Arduino NG or older | ATmega8/168 | untested |
 | Arduino Mega 2560, Mega ADK | ATmega2560 | untested |
 | Arduino Mega with ATmega1280 (*Tools → Processor*) | ATmega1280 | untested |
+| ESP32 Dev Module and other classic ESP32 boards, see [ESP32](#esp32) | ESP32 | tested |
+
+### ESP32
+
+*ArduDebug ESP32 Boards* uses the core of **esp32 by Espressif** (3.x or 4.x), so install that one first; without it the build stops with *missing platform esp32:esp32*. Up to 2 breakpoints, in `setup()`, `loop()` and the functions they call.
 
 ## Testers wanted
 
