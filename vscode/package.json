@@ -2,7 +2,7 @@
   "name": "ardudebug",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "publisher": "NikolaiRadke",
   "license": "MIT",
   "repository": {
