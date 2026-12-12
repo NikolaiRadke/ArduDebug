@@ -56,6 +56,9 @@ func flashSegments(path string) ([]segment, error) {
 		return nil, err
 	}
 	defer f.Close()
+	if esp32Mode {
+		return esp32FlashSegments(f)
+	}
 	var segs []segment
 	for _, p := range f.Progs {
 		if p.Type != elf.PT_LOAD || p.Filesz == 0 || p.Paddr >= sramOffset {
@@ -122,15 +125,26 @@ type stubPort interface {
 
 // readFlash reads n bytes of flash through the stub with a GDB "m" packet.
 func readFlash(port stubPort, addr uint32, n int) ([]byte, error) {
-	body := fmt.Sprintf("m%x,%x", addr, n)
+	text, err := stubRequest(port, fmt.Sprintf("m%x,%x", addr, n))
+	if err != nil {
+		return nil, err
+	}
+	if strings.HasPrefix(text, "E") {
+		return nil, fmt.Errorf("the stub answered %s", text)
+	}
+	return hex.DecodeString(text)
+}
+
+// stubRequest sends one GDB packet to the stub and returns its answer.
+func stubRequest(port stubPort, body string) (string, error) {
 	var sum byte
 	for i := 0; i < len(body); i++ {
 		sum += body[i]
 	}
 	if _, err := (traced{port, "VFY->"}).Write([]byte(fmt.Sprintf("$%s#%02x", body, sum))); err != nil {
-		return nil, err
+		return "", err
 	}
-	// Answer: "+" (ack), then "$<hex>#<checksum>"
+	// Answer: "+" (ack), then "$<text>#<checksum>"
 	var reply bytes.Buffer
 	inPacket, after := false, -1
 	buf := make([]byte, 64)
@@ -139,7 +153,7 @@ func readFlash(port stubPort, addr uint32, n int) ([]byte, error) {
 	for deadline := time.Now().Add(verifyTimeout); time.Now().Before(deadline); {
 		k, err := port.Read(buf)
 		if err != nil {
-			return nil, err
+			return "", err
 		}
 		logData("<-VFY", buf[:k])
 		for _, b := range buf[:k] {
@@ -148,11 +162,7 @@ func readFlash(port stubPort, addr uint32, n int) ([]byte, error) {
 				after++
 				if after == 2 {
 					port.Write([]byte("+"))
-					text := reply.String()
-					if strings.HasPrefix(text, "E") {
-						return nil, fmt.Errorf("the stub answered %s", text)
-					}
-					return hex.DecodeString(text)
+					return reply.String(), nil
 				}
 			case b == '$':
 				inPacket = true
@@ -164,7 +174,7 @@ func readFlash(port stubPort, addr uint32, n int) ([]byte, error) {
 			}
 		}
 	}
-	return nil, errors.New("no answer from the stub")
+	return "", errors.New("no answer from the stub")
 }
 
 // verifyFlash compares the program on the board with the ELF file. err means

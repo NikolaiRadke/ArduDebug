@@ -34,4 +34,32 @@ recipe.hooks.linking.prelink.91.pattern={ardudebug.cc} "{build.board.platform.pa
 #   delay()                               bricht bei Pause ab
 compiler.c.elf.extra_flags="{build.path}/ardudebug_gdb_stub.o" "{build.path}/ardudebug_panic_wrap.o" -Wl,--wrap=panicHandler -Wl,--wrap=xt_unhandled_exception -Wl,--wrap=_Z5setupv -Wl,--wrap=delay
 
-# debug.* (Bridge statt OpenOCD) folgt mit dem ESP32-Modus der Bridge.
+# Debuggen: ardudebug-bridge statt OpenOCD, wie beim AVR-Paket. Die Bridge
+# kommt aus dem Werkzeug ardudebug-bridge; fuer Tests laesst sich der Pfad in
+# einer platform.local.txt neben dieser Datei umbiegen.
+ardudebug.bridge.path={runtime.tools.ardudebug-bridge.path}
+debug.server=openocd
+debug.server.openocd.path={ardudebug.bridge.path}/ardudebug-bridge
+debug.server.openocd.path.windows={ardudebug.bridge.path}/ardudebug-bridge.exe
+debug.server.openocd.scripts_dir={ardudebug.bridge.path}
+debug.server.openocd.scripts_dir.windows={ardudebug.bridge.path}
+debug.server.openocd.scripts.0={ardudebug.bridge.path}/dummy.cfg
+debug.cortex-debug.custom.serverArgs.0=-c
+debug.cortex-debug.custom.serverArgs.1=ardudebug_port {debug.port} ardudebug_mcu {build.mcu} ardudebug_fcpu {build.f_cpu}
+# Der Debug-Build: Programmpruefung und Sketch-Bereiche fuer die Pause
+debug.cortex-debug.custom.serverArgs.2=-c
+debug.cortex-debug.custom.serverArgs.3=ardudebug_elf {build.path}/{build.project_name}.elf
+# Das esp32-Paket verbindet sich per "attach" mit OpenOCD und holt weitere
+# Einstellungen aus debug_config.esp32; beides gilt hier nicht.
+debug.cortex-debug.custom.request=launch
+debug.additional_config=
+debug.cortex-debug.custom.overrideLaunchCommands.0=echo ArduDebug connected\n
+# Nicht in Core und ESP-IDF hineinsteppen (deren Quellen fehlen meist)
+debug.cortex-debug.custom.overrideLaunchCommands.1=skip -gfi */cores/esp32/*
+debug.cortex-debug.custom.overrideLaunchCommands.2=skip -gfi */esp-idf/components/*
+# ... und nicht in die Wrapper des Stubs (delay(), setup())
+debug.cortex-debug.custom.overrideLaunchCommands.3=skip -gfi */ardudebug/gdb_stub.c
+debug.cortex-debug.custom.overrideRestartCommands.0=monitor reset
+debug.cortex-debug.custom.runToEntryPoint=loop
+# Geerbt und passend: debug.executable, debug.toolchain* (xtensa-esp32-elf-gdb
+# aus dem esp32-Paket), debug.svd_file, objdumpPath.

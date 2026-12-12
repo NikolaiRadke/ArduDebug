@@ -169,7 +169,12 @@ func openPort(name string) (serial.Port, error) {
 	deadline := time.Now().Add(portRetry)
 	claimed := false
 	for {
-		ser, err := serial.Open(name, &serial.Mode{BaudRate: baudRate})
+		mode := &serial.Mode{BaudRate: baudRate}
+		if esp32Mode {
+			// Open without a reset; esp32Reset does it with IO0 high.
+			mode.InitialStatusBits = &serial.ModemOutputBits{DTR: false, RTS: false}
+		}
+		ser, err := serial.Open(name, mode)
 		var pe *serial.PortError
 		busy := err != nil && errors.As(err, &pe) && pe.Code() == serial.PortBusy
 		if busy && !claimed {
@@ -346,6 +351,7 @@ func main() {
 	port := gdbPort(os.Args[1:])
 
 	mcu := ideMCU(os.Args[1:])
+	esp32Mode = isESP32(mcu)
 	if f := ideFCPU(os.Args[1:]); f > 0 && f < 16000000 {
 		baudRate = 57600
 	}
@@ -385,6 +391,9 @@ func main() {
 	if native {
 		drain(ser)
 	}
+	if esp32Mode {
+		esp32Reset(ser)
+	}
 	stopAnnounce := announce(ser)
 	ready, lost := waitReady(ser, name)
 	stopAnnounce()
@@ -405,7 +414,8 @@ func main() {
 		stopAnnounce()
 	}
 	// Is the program on the board the sketch being debugged?
-	if elfPath := ideELF(os.Args[1:]); ready && elfPath != "" {
+	elfPath := ideELF(os.Args[1:])
+	if ready && elfPath != "" {
 		same, err := verifyFlash(ser, elfPath)
 		switch {
 		case err != nil:
@@ -421,6 +431,22 @@ func main() {
 			mark("flash check: same program")
 		}
 	}
+	// ESP32: where the sketch code lies, so that a pause stops there
+	sendRanges := func(request stubRequester) {
+		if !esp32Mode || elfPath == "" {
+			return
+		}
+		n, err := esp32SendRanges(request, elfPath)
+		if err != nil {
+			mark("sketch ranges not sent: %v", err)
+			fmt.Printf("Warn : pause may stop outside the sketch: %v\n", err)
+			return
+		}
+		mark("sketch ranges sent: %d", n)
+	}
+	if ready {
+		sendRanges(func(body string) (string, error) { return stubRequest(ser, body) })
+	}
 	live := newLivePort(ser)
 	defer live.Close()
 
@@ -432,7 +458,9 @@ func main() {
 	finish := func() {
 		finishOnce.Do(func() {
 			mark("session ends")
-			if !native {
+			if esp32Mode {
+				esp32Reset(live.current())
+			} else if !native {
 				p := live.current()
 				p.SetDTR(false)
 				p.SetRTS(false)
@@ -465,7 +493,11 @@ func main() {
 
 	// OpenOCD-style messages that Cortex-Debug waits for.
 	fmt.Printf("Info : ArduDebug: Arduino on %s\n", name)
-	fmt.Printf("Info : avr.cpu: hardware has 4 breakpoints, 0 watchpoints\n")
+	if esp32Mode {
+		fmt.Printf("Info : esp32.cpu1: hardware has 2 breakpoints, 0 watchpoints\n")
+	} else {
+		fmt.Printf("Info : avr.cpu: hardware has 4 breakpoints, 0 watchpoints\n")
+	}
 	fmt.Printf("Info : Listening on port %d for gdb connections\n", port)
 	mark("listening on port %d", port)
 
@@ -494,6 +526,7 @@ func main() {
 		}
 	}
 	stop := func() { guard.stopped(); input.setRunning(false) }
+	tap := &packetTap{}
 	// "monitor reset" (Restart): the bridge answers GDB with OK itself
 	// and resets the board via DTR/RTS, as when uploading. A
 	// watchdog reset in the stub would send the old Nano bootloader into a
@@ -511,6 +544,8 @@ func main() {
 			if err == nil {
 				name = newName
 			}
+		} else if esp32Mode {
+			esp32Reset(live.current())
 		} else {
 			p := live.current()
 			p.SetDTR(false)
@@ -524,15 +559,23 @@ func main() {
 		default:
 		}
 		stopAnnounce := announce(traced{serLocked, "RST  "})
+		ok := false
 		select {
 		case <-readyCh:
+			ok = true
 		case <-time.After(readyTimeout):
 		}
 		stopAnnounce()
+		// The ESP32 forgot the sketch ranges with the reset
+		if ok {
+			sendRanges(func(body string) (string, error) {
+				return tap.request(traced{serLocked, "RST  "}, body)
+			})
+		}
 	}
 	go func() { forwardFromGDB(serOut, conn, guard, resume, reset); done <- struct{}{} }()
 	go func() {
-		forwardFiltered(traced{conn, "<-AVR"}, live, traced{teeWriter{os.Stdout}, "OUT  "}, stop, onReady)
+		forwardFiltered(traced{conn, "<-AVR"}, live, traced{teeWriter{os.Stdout}, "OUT  "}, stop, onReady, tap)
 		done <- struct{}{}
 	}()
 	<-done

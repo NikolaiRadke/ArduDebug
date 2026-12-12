@@ -1,4 +1,5 @@
-# Sketch-Bereiche fuer die Pause (spaeter macht das die Bridge aus der ELF-Datei)
+# Sketch-Bereiche fuer die Pause, nur fuer GDB von Hand (mit der IDE schreibt
+# die Bridge sie aus der ELF-Datei in den Stub)
 set var ad_sketch_ranges[0][0] = (unsigned)&arbeite
 set var ad_sketch_ranges[0][1] = (unsigned)&arbeite + 0x40
 set var ad_sketch_ranges[1][0] = (unsigned)&loop

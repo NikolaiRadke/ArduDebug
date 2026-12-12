@@ -38,6 +38,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_timer.h"
+#include "esp_task_wdt.h"
+#include <stdbool.h>
 
 #ifdef ARDUDEBUG
 
@@ -56,6 +58,8 @@ void adlog(uint32_t type, uint32_t a, uint32_t b, uint32_t c);
 static uint32_t s_ps;              // PS des angehaltenen Codes (aus EPS6)
 static uint32_t s_waiting;         // GDB wartet auf eine Stop-Meldung
 static uint32_t s_int_pending;     // Ctrl-C kam, waehrend der Kern stand
+static uint32_t s_to_sketch;       // Schritt aus dem Sketch heraus: weiter bis Sketch
+static uint32_t s_to_sketch_t0;    // CCOUNT beim Start dieses Schritts
 static uint32_t s_cont_after_step; // nach dem Schritt ohne Halt weiter
 static uint32_t s_bp_addr[2];      // Hardware-Breakpoints IBREAKA0/1
 static uint32_t s_bp_used;         // Bit 0/1: Slot belegt
@@ -372,6 +376,23 @@ static uint32_t IRAM_ATTR mask_at_pc(uint32_t *f) {
   return s_bp_masked;
 }
 
+// Ist der Befehl am PC ein Ruecksprung aus dem Sketch in fremden Code?
+// Das betrifft vor allem das Ende von setup() und loop(): Sie kehren in
+// __wrap__Z5setupv zurueck. GDB wuerde dort anhalten (und gdb_stub.c zeigen)
+// oder loop() als Unterprogramm ueberspringen und nie wieder halten. Der Stub
+// schreitet deshalb selbst weiter, bis der PC wieder im Sketch liegt, also
+// am Anfang von loop().
+static uint32_t IRAM_ATTR returns_out_of_sketch(uint32_t *f) {
+  uint32_t pc = pc_addr(f[1]);
+  if (!pc_in_sketch(pc)) return 0;
+  uint32_t i = insn24(pc);
+  int ret = (i & 0xFFFF) == 0xF01D || (i & 0xFFFF) == 0xF00D  // RETW.N, RET.N
+            || i == 0x000090 || i == 0x000080;                   // RETW, RET
+  if (!ret) return 0;
+  uint32_t to = (f[3] & 0x3FFFFFFF) | (pc & 0xC0000000);       // a0 (Fenster-Bits weg)
+  return !pc_in_sketch(to);
+}
+
 static void IRAM_ATTR cmd_g(uint32_t *f) {
   char *o = s_out;
   for (int i = 0; i < NREGS; i++) o = put_word(o, reg_get(f, i));
@@ -482,7 +503,12 @@ static void IRAM_ATTR gdb_session(uint32_t *f) {
           put_sig();
           break;
         }
+        s_to_sketch = 0;
         if (p[0] == 's') {
+          if (returns_out_of_sketch(f)) {
+            s_to_sketch = 1;
+            RSR(234, s_to_sketch_t0);
+          }
           mask_at_pc(f);
           s_cont_after_step = 0;
           step_arm();
@@ -553,6 +579,18 @@ uint32_t IRAM_ATTR ardudebug_break(uint32_t *f) {
       s_pause_force = 0;
       s_cont_after_step = 0;
       s_sig = 2;
+    } else if (s_to_sketch && !(dc & 0x02)) {
+      // Schritt aus dem Sketch heraus: weiter, bis er wieder im Sketch ist
+      // (hoechstens 1 s, dann hier halten)
+      uint32_t now;
+      RSR(234, now);
+      if (!pc_in_sketch(f[1]) && now - s_to_sketch_t0 < 240000000) {
+        step_arm();
+        ad_resume_pc = f[1];
+        ad_resume_ps = eps6;
+        return 1;
+      }
+      s_to_sketch = 0;
     }
     s_bp_masked = 0;
     ibreak_apply();
@@ -705,6 +743,9 @@ int ardudebug_rx_read(void) {
 // Wie beim AVR: Schickt die Bridge das Kennbyte 0x02, quittiert der Stub mit
 // 0x02 und haelt vor setup() an. Ohne Debugger startet der Sketch nach 20 ms.
 void __real__Z5setupv(void);
+void _Z4loopv(void);                                         // loop()
+extern void _Z14serialEventRunv(void) __attribute__((weak));  // serialEventRun()
+extern bool loopTaskWDTEnabled;                               // main.cpp
 
 void __wrap__Z5setupv(void) {
   int seen = 0;
@@ -721,7 +762,12 @@ void __wrap__Z5setupv(void) {
     uart_putc(0x02);             // Quittung: Stub steht vor setup()
     asm volatile("break 1,15");  // hier wartet der Stub auf GDB
   }
-  __real__Z5setupv();
+  // setup() und die Hauptschleife aus main.cpp (loopTask) auf einer Zeile,
+  // wie beim AVR-Paket: Ein Schritt ueber das Ende von setup() oder loop()
+  // landet mitten in dieser Zeile, GDB haelt hier nicht, sondern erst am
+  // Anfang von loop(). Sonst zeigte die IDE main.cpp des esp32-Cores.
+  // Kehrt nie zurueck; die Schleife von loopTask laeuft deshalb nicht.
+  __real__Z5setupv(); for (;;) { if (loopTaskWDTEnabled) esp_task_wdt_reset(); _Z4loopv(); if (_Z14serialEventRunv) _Z14serialEventRunv(); }
 }
 
 // delay() umwickeln (--wrap=delay): bricht bei einer Pause sofort ab, damit

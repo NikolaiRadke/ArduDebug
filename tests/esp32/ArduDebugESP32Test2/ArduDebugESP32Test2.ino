@@ -46,7 +46,7 @@ void setup() {
 }
 
 void loop() {
-  for (int i = 0; i < 1000000; i++) arbeite();
+  for (int i = 0; i < 10; i++) arbeite();  // wenige, damit "Step over" schnell ist
   Serial.printf("Kern 1: zaehler = %u\n", zaehler);
   delay(2000);
   arbeite();  // Pause waehrend delay() sollte hier halten
