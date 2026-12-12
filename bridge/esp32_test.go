@@ -19,3 +19,25 @@ func TestMergeRanges(t *testing.T) {
 		t.Fatalf("limit: got %x, want %x", got, want)
 	}
 }
+
+func TestRLEDecode(t *testing.T) {
+	for in, want := range map[string]string{
+		"OK":      "OK",
+		"0* ":     "0000",
+		"ab0*\"f": "ab000000f",
+		"1234":    "1234",
+		"0*\x7e":  repeat("0", 98),
+	} {
+		if got := rleDecode(in); got != want {
+			t.Errorf("rleDecode(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func repeat(s string, n int) string {
+	r := ""
+	for i := 0; i < n; i++ {
+		r += s
+	}
+	return r
+}

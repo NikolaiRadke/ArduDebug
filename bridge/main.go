@@ -413,6 +413,9 @@ func main() {
 		ready, lost = waitReady(ser, name)
 		stopAnnounce()
 	}
+	if esp32Mode && ready {
+		esp32SetBaud(ser, esp32FastBaud) // the stub switched after its acknowledgement
+	}
 	// Is the program on the board the sketch being debugged?
 	elfPath := ideELF(os.Args[1:])
 	if ready && elfPath != "" {
@@ -545,6 +548,7 @@ func main() {
 				name = newName
 			}
 		} else if esp32Mode {
+			esp32SetBaud(live.current(), baudRate) // the ESP32 starts slow again
 			esp32Reset(live.current())
 		} else {
 			p := live.current()
@@ -567,6 +571,9 @@ func main() {
 		}
 		stopAnnounce()
 		// The ESP32 forgot the sketch ranges with the reset
+		if ok && esp32Mode {
+			esp32SetBaud(live.current(), esp32FastBaud)
+		}
 		if ok {
 			sendRanges(func(body string) (string, error) {
 				return tap.request(traced{serLocked, "RST  "}, body)

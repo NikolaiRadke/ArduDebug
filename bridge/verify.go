@@ -162,7 +162,7 @@ func stubRequest(port stubPort, body string) (string, error) {
 				after++
 				if after == 2 {
 					port.Write([]byte("+"))
-					return reply.String(), nil
+					return rleDecode(reply.String()), nil
 				}
 			case b == '$':
 				inPacket = true
@@ -199,4 +199,22 @@ func compareFlash(port stubPort, chunks []segment) (bool, error) {
 		}
 	}
 	return true, nil
+}
+
+// rleDecode expands GDB's run-length encoding: "X*n" stands for X followed
+// by n-29 more X. The ESP32 stub uses it; the AVR stub doesn't.
+func rleDecode(s string) string {
+	if !strings.Contains(s, "*") {
+		return s
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '*' && i > 0 && i+1 < len(s) {
+			b.WriteString(strings.Repeat(s[i-1:i], int(s[i+1])-29))
+			i++
+			continue
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
 }

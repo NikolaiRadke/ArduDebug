@@ -39,9 +39,13 @@
 #include "freertos/task.h"
 #include "esp_timer.h"
 #include "esp_task_wdt.h"
+#include "esp_private/esp_clk.h"
 #include <stdbool.h>
 
 #ifdef ARDUDEBUG
+
+// Baudrate nach dem Kennbyte (vorher 115200 wie Bootloader und Bridge)
+#define AD_FAST_BAUD 921600
 
 #ifndef TIMG_WDT_WKEY_VALUE
 #define TIMG_WDT_WKEY_VALUE 0x50D83AA1
@@ -274,11 +278,36 @@ static void IRAM_ATTR get_packet(void) {
   }
 }
 
+// Sendet ein Paket mit Lauflaengenkodierung (GDB-Protokoll: "X*n" heisst
+// X und n-29 Wiederholungen). Die Register sind zur Haelfte Nullen
+// (ar16..ar63, FPU), so wird das g-Paket weniger als halb so lang.
+// n darf nicht '#' oder '$' ergeben (6 oder 7 Wiederholungen).
 static void IRAM_ATTR put_packet(const char *d) {
   for (;;) {
     uint8_t sum = 0;
     uart_putc('$');
-    for (const char *p = d; *p; p++) { uart_putc(*p); sum += (uint8_t)*p; }
+    for (const char *p = d; *p;) {
+      char c = *p;
+      uint32_t run = 1;
+      while (p[run] == c && run < 98) run++;
+      p += run;
+      while (run > 0) {
+        if (run < 4) {
+          uart_putc(c);
+          sum += (uint8_t)c;
+          run--;
+          continue;
+        }
+        uint32_t n = run - 1;            // Wiederholungen nach dem ersten
+        if (n == 6 || n == 7) n = 5;
+        char k = (char)(n + 29);
+        uart_putc(c);
+        uart_putc('*');
+        uart_putc(k);
+        sum += (uint8_t)c + (uint8_t)'*' + (uint8_t)k;
+        run -= n + 1;
+      }
+    }
     uart_putc('#');
     uart_putc(hexd[sum >> 4]);
     uart_putc(hexd[sum & 15]);
@@ -768,6 +797,9 @@ void __wrap__Z5setupv(void) {
   if (seen) ardudebug_init();  // ohne Debugger kein eigener UART-Interrupt
   if (seen) {
     uart_putc(0x02);             // Quittung: Stub steht vor setup()
+    // Danach schneller: Die Bridge schaltet nach der Quittung ebenfalls um.
+    while (!uart_ll_is_tx_idle(&UART0)) {}
+    uart_ll_set_baudrate(&UART0, AD_FAST_BAUD, esp_clk_apb_freq());
     asm volatile("break 1,15");  // hier wartet der Stub auf GDB
   }
   // setup() und die Hauptschleife aus main.cpp (loopTask) auf einer Zeile,

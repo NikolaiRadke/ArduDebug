@@ -31,6 +31,21 @@ var esp32Mode bool
 
 func isESP32(mcu string) bool { return mcu == "esp32" }
 
+// esp32FastBaud: the stub switches to it right after acknowledging the
+// marker byte (AD_FAST_BAUD in gdb_stub.c). Bootloader and stub start with
+// baudRate (115200).
+const esp32FastBaud = 921600
+
+// esp32SetBaud switches the port; the modem lines stay as they are.
+func esp32SetBaud(p serial.Port, baud int) {
+	if err := p.SetMode(&serial.Mode{BaudRate: baud,
+		InitialStatusBits: &serial.ModemOutputBits{DTR: false, RTS: false}}); err != nil {
+		mark("baud %d: %v", baud, err)
+		return
+	}
+	mark("baud %d", baud)
+}
+
 // esp32Reset restarts the ESP32 into the sketch: EN low while IO0 stays high.
 func esp32Reset(p serial.Port) {
 	p.SetDTR(false) // IO0 high: normal boot, no download mode

@@ -127,7 +127,7 @@ func (t *packetTap) request(w io.Writer, body string) (string, error) {
 	select {
 	case p := <-ch:
 		w.Write([]byte("+"))
-		return string(p), nil
+		return rleDecode(string(p)), nil
 	case <-time.After(verifyTimeout):
 		return "", errors.New("no answer from the stub")
 	}
