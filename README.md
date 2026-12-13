@@ -70,9 +70,9 @@ While the program is stopped, the **Cortex Peripherals** section of the debug si
 
 [Agentuino](https://github.com/NikolaiRadke/Agentuino) brings agentic coding into the Arduino IDE and VS Code, and its agent uses ArduDebug: it stops your sketch on the board at a line, reads the variables and finds the bug, without adding a single `Serial.println()`. It asks before it uploads a debug build and brings the normal sketch back when the bug is fixed. While debugging it also reads the Serial output and can send input to `Serial.read()`. In the Arduino IDE, install ArduDebug as described below; in VS Code, ArduDebug comes along with Agentuino from the Marketplace and sets up its board package itself.
 
-### Claude Code and other agents
+### Agents on the command line
 
-Agents on the command line, like Claude Code or Codex, can use the debugger too. The bridge in the board package has two commands for them:
+Agents that run commands on your computer, like Claude Code, Codex or Gemini CLI, can call the bridge directly. It has two commands for them:
 
 ```
 ardudebug-bridge run --break sketch.ino:25 --print counter,line --locals
@@ -81,7 +81,9 @@ ardudebug-bridge serial --seconds 10 --send hello
 
 `run` stops the sketch at a line (or with `--pause` wherever it is), prints the values and lets the program run on. `serial` reads the Serial output for a fixed time and can send input to `Serial.read()`. Both need nothing but the board package; `run` also needs arduino-cli, from the PATH or the one inside the Arduino IDE. `ardudebug-bridge run --help` lists all options.
 
-For Claude Code, copy the folder [`skills/ardudebug`](skills/ardudebug) to `~/.claude/skills/`. The skill tells the agent where the bridge is, how to use it and that it must ask before it uploads anything.
+The bridge is in the folder `packages/ardudebug/tools/ardudebug-bridge/<version>` of the Arduino data folder: `~/.arduino15` on Linux, `~/Library/Arduino15` on macOS, `%LOCALAPPDATA%\Arduino15` on Windows (there it is `ardudebug-bridge.exe`).
+
+The folder [`skills/ardudebug`](skills/ardudebug) contains instructions for agents (`SKILL.md`): where the bridge is, how to use it and that the agent must ask before it uploads anything. Copy it into the skills folder of your agent, or simply tell your agent to read it.
 
 ## Installation
 
