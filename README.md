@@ -25,7 +25,7 @@ All boards of *Arduino AVR Boards* can be selected under *Tools → Board → Ar
 
 ### ESP32
 
-*ArduDebug ESP32 Boards* uses the core of **esp32 by Espressif** (3.x or 4.x), so install that one first; without it the build stops with *missing platform esp32:esp32*. Up to 2 breakpoints, in `setup()`, `loop()` and the functions they call.
+The Arduino IDE can already debug the ESP32-S3, -C3, -C6 and -H2 through their built-in USB JTAG. The classic ESP32 has none and needs an extra JTAG adapter, so ArduDebug fills that gap: it debugs the classic ESP32 over the normal USB cable. *ArduDebug ESP32 Boards* uses the core of **esp32 by Espressif** (3.x or 4.x), so install that one first; without it the build stops with *missing platform esp32:esp32*. Up to 2 breakpoints, in `setup()`, `loop()` and the functions they call.
 
 ## Testers wanted
 
