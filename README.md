@@ -21,7 +21,7 @@ All boards of *Arduino AVR Boards* can be selected under *Tools → Board → Ar
 | Arduino NG or older | ATmega8/168 | untested |
 | Arduino Mega 2560, Mega ADK | ATmega2560 | untested |
 | Arduino Mega with ATmega1280 (*Tools → Processor*) | ATmega1280 | untested |
-| ESP32 Dev Module and other classic ESP32 boards, see [ESP32](#esp32) | ESP32 | tested |
+| ESP32 Dev Module and other classic ESP32 boards | ESP32 | tested |
 
 ### ESP32
 
